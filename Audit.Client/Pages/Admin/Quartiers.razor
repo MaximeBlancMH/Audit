@@ -1,0 +1,215 @@
+﻿@page "/admin/quartiers"
+@using Audit.Shared
+@inject HttpClient Http
+
+<PageTitle>Quartiers</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+    <MudText Typo="Typo.h4">Quartiers</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+               OnClick="OuvrirModal">
+        Ajouter un quartier
+    </MudButton>
+</MudStack>
+
+@if (quartiers is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <MudTable Items="quartiers" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
+        <HeaderContent>
+            <MudTh>Nom</MudTh>
+            <MudTh Style="text-align: right">Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Nom">@context.Nom</MudTd>
+            <MudTd DataLabel="Actions" Style="text-align: right">
+                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Modifier"
+                               OnClick="() => OuvrirModification(context)" />
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error" aria-label="Supprimer"
+                               OnClick="() => OuvrirSuppression(context)" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+<MudDialog @bind-Visible="afficherModal" Options="optionsModal">
+    <TitleContent>
+        Ajouter un quartier
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="formulaire">
+            <MudTextField T="string" Label="Nom" @bind-Value="nouveauQuartier.Nom"
+                          Required="true" RequiredError="Saisissez un nom"
+                          MaxLength="255" Variant="Variant.Outlined" />
+        </MudForm>
+
+        @if (erreur is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreur</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="FermerModal">Annuler</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Enregistrer">Ajouter</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="afficherModification" Options="optionsModal">
+    <TitleContent>
+        Modifier un quartier
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="formulaireModification">
+            <MudTextField T="string" Label="Nom" @bind-Value="elementModifie.Nom"
+                          Required="true" RequiredError="Saisissez un nom"
+                          MaxLength="255" Variant="Variant.Outlined" />
+        </MudForm>
+
+        @if (erreurModification is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreurModification</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => afficherModification = false">Annuler</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="EnregistrerModification">Enregistrer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="afficherSuppression" Options="optionsModal">
+    <TitleContent>
+        Supprimer un quartier
+    </TitleContent>
+    <DialogContent>
+        <MudText>Voulez-vous vraiment supprimer « @elementASupprimer?.Nom » ?</MudText>
+
+        @if (erreurSuppression is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreurSuppression</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => afficherSuppression = false">Annuler</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="ConfirmerSuppression">Supprimer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<QuartierDTO>? quartiers;
+
+    private bool afficherModal;
+    private DialogOptions optionsModal = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+    private MudForm formulaire = null!;
+    private QuartierDTO nouveauQuartier = new QuartierDTO();
+    private string? erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerQuartiers();
+    }
+
+    private async Task ChargerQuartiers()
+    {
+        quartiers = await Http.GetFromJsonAsync<List<QuartierDTO>>("api/quartiers/all");
+    }
+
+    private void OuvrirModal()
+    {
+        nouveauQuartier = new QuartierDTO();
+        erreur = null;
+        afficherModal = true;
+    }
+
+    private void FermerModal()
+    {
+        afficherModal = false;
+    }
+
+    private async Task Enregistrer()
+    {
+        await formulaire.ValidateAsync();
+        if (!formulaire.IsValid)
+            return;
+
+        erreur = null;
+        var reponse = await Http.PostAsJsonAsync("api/quartiers", nouveauQuartier);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherModal = false;
+            await ChargerQuartiers();
+        }
+        else
+        {
+            erreur = "L'enregistrement a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+
+    // ---------- Modification ----------
+    private bool afficherModification;
+    private MudForm formulaireModification = null!;
+    private QuartierDTO elementModifie = new QuartierDTO();
+    private string? erreurModification;
+
+    private void OuvrirModification(QuartierDTO element)
+    {
+        // On travaille sur une copie : le tableau ne change pas tant qu'on n'a pas enregistré
+        elementModifie = new QuartierDTO { Id = element.Id, Nom = element.Nom };
+        erreurModification = null;
+        afficherModification = true;
+    }
+
+    private async Task EnregistrerModification()
+    {
+        await formulaireModification.ValidateAsync();
+        if (!formulaireModification.IsValid)
+            return;
+
+        erreurModification = null;
+        var reponse = await Http.PutAsJsonAsync("api/quartiers/" + elementModifie.Id, elementModifie);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherModification = false;
+            await ChargerQuartiers();
+        }
+        else
+        {
+            erreurModification = "La modification a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+
+    // ---------- Suppression ----------
+    private bool afficherSuppression;
+    private QuartierDTO? elementASupprimer;
+    private string? erreurSuppression;
+
+    private void OuvrirSuppression(QuartierDTO element)
+    {
+        elementASupprimer = element;
+        erreurSuppression = null;
+        afficherSuppression = true;
+    }
+
+    private async Task ConfirmerSuppression()
+    {
+        if (elementASupprimer is null)
+            return;
+
+        erreurSuppression = null;
+        var reponse = await Http.DeleteAsync("api/quartiers/" + elementASupprimer.Id);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherSuppression = false;
+            await ChargerQuartiers();
+        }
+        else
+        {
+            erreurSuppression = "La suppression a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+}

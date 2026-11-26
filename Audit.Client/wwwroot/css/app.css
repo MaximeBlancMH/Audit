@@ -1,0 +1,268 @@
+html, body {
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+h1:focus {
+    outline: none;
+}
+
+a, .btn-link {
+    color: #2E5168;
+}
+
+.btn-primary {
+    color: #fff;
+    background-color: #2E5168;
+    border-color: #1F3A4C;
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #78BE21;
+}
+
+/* Couleurs du logo : liseré vert sous la barre du haut et sur la page active du menu */
+.mud-appbar {
+    border-bottom: 3px solid #78BE21;
+}
+
+/* Logo centré dans la barre du haut (son fond marine se confond avec la barre) */
+.logo-appbar {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+}
+
+.logo-appbar img {
+    height: 56px;
+    width: auto;
+}
+
+/* Sur téléphone, la barre MudBlazor ne fait que 56px de haut */
+@media (max-width: 599px) {
+    .logo-appbar img {
+        height: 46px;
+    }
+}
+
+/* ---------- Menu : éléments en « pilule » arrondie ---------- */
+.mud-drawer {
+    border-right: 1px solid #E6EBF0;
+}
+
+.mud-navmenu {
+    padding: 12px 10px;
+}
+
+.mud-navmenu .mud-nav-link {
+    border-radius: 10px;
+    margin: 2px 0;
+    font-weight: 500;
+}
+
+html .mud-navmenu.mud-navmenu-default .mud-nav-link.active:not(.mud-nav-link-disabled) {
+    background-color: #EEF7E3;
+    color: #2E5168;
+    font-weight: 600;
+}
+
+.mud-navmenu .mud-nav-link.active .mud-nav-link-icon.mud-nav-link-icon-default {
+    color: #4F8A12;
+}
+
+.content {
+    padding-top: 1.1rem;
+}
+
+/* ---------- Style plat : pas d'ombres, bordures fines ---------- */
+.mud-button-filled {
+    box-shadow: none !important;
+}
+
+.mud-table {
+    border: 1px solid #E6EBF0;
+    box-shadow: none !important;
+    overflow: hidden;
+}
+
+html .mud-table .mud-table-head .mud-table-cell {
+    background-color: #F8FAFC;
+    color: #64748B;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+html .mud-table .mud-table-body .mud-table-row:hover {
+    background-color: #F8FAFC;
+}
+
+.mud-dialog {
+    box-shadow: 0 20px 50px rgba(15, 30, 45, 0.18);
+}
+
+/* ---------- Téléphone (moins de 600px) ---------- */
+@media (max-width: 599.98px) {
+    /* Moins de marge autour de la page */
+    html .mud-main-content .mud-container.py-8 {
+        padding-top: 20px !important;
+        padding-bottom: 20px !important;
+    }
+
+    /* Titre plus petit ; le bouton passe dessous s'il n'y a pas la place */
+    .mud-main-content .mud-typography-h4 {
+        font-size: 1.4rem;
+    }
+
+    .mud-main-content .mud-stack-row {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    /* Les modals prennent presque toute la largeur */
+    .mud-dialog-container .mud-dialog {
+        margin: 12px;
+        width: calc(100% - 24px);
+    }
+}
+
+/* ---------- Téléphone et tablette (moins de 960px) : le tableau s'empile ---------- */
+@media (max-width: 959.98px) {
+    /* Tableau : chaque ligne devient une carte séparée */
+    html .mud-table.mud-sm-table {
+        border: none;
+        background: transparent;
+        overflow: visible;
+    }
+
+    html .mud-sm-table .mud-table-body .mud-table-row {
+        display: block;
+        background: #FFFFFF;
+        border: 1px solid #E6EBF0;
+        border-radius: 12px;
+        margin-bottom: 12px;
+        padding: 8px 0 0;
+        overflow: hidden;
+    }
+
+    html .mud-sm-table .mud-table-body .mud-table-cell {
+        padding: 4px 16px;
+        border-bottom: none;
+        min-height: 32px;
+        align-items: center;
+    }
+
+    /* Libellé à gauche en gris, valeur à droite */
+    html .mud-sm-table .mud-table-body .mud-table-cell::before {
+        color: #64748B;
+        font-size: 0.8rem;
+        font-weight: 500;
+    }
+
+    /* Ligne des actions : sans libellé, icônes groupées à droite, séparée par un trait */
+    html .mud-sm-table .mud-table-body .mud-table-cell[data-label="Actions"] {
+        justify-content: flex-end;
+        border-top: 1px solid #EEF2F5;
+        border-bottom: none !important;
+        margin-top: 6px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+    }
+
+    html .mud-sm-table .mud-table-body .mud-table-cell[data-label="Actions"]::before {
+        display: none;
+    }
+}
+
+.valid.modified:not([type=checkbox]) {
+    outline: 1px solid #26b050;
+}
+
+.invalid {
+    outline: 1px solid red;
+}
+
+.validation-message {
+    color: red;
+}
+
+#blazor-error-ui {
+    color-scheme: light only;
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    box-sizing: border-box;
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        right: 0.75rem;
+        top: 0.5rem;
+    }
+
+.blazor-error-boundary {
+    background: url(data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTYiIGhlaWdodD0iNDkiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIG92ZXJmbG93PSJoaWRkZW4iPjxkZWZzPjxjbGlwUGF0aCBpZD0iY2xpcDAiPjxyZWN0IHg9IjIzNSIgeT0iNTEiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0OSIvPjwvY2xpcFBhdGg+PC9kZWZzPjxnIGNsaXAtcGF0aD0idXJsKCNjbGlwMCkiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzUgLTUxKSI+PHBhdGggZD0iTTI2My41MDYgNTFDMjY0LjcxNyA1MSAyNjUuODEzIDUxLjQ4MzcgMjY2LjYwNiA1Mi4yNjU4TDI2Ny4wNTIgNTIuNzk4NyAyNjcuNTM5IDUzLjYyODMgMjkwLjE4NSA5Mi4xODMxIDI5MC41NDUgOTIuNzk1IDI5MC42NTYgOTIuOTk2QzI5MC44NzcgOTMuNTEzIDI5MSA5NC4wODE1IDI5MSA5NC42NzgyIDI5MSA5Ny4wNjUxIDI4OS4wMzggOTkgMjg2LjYxNyA5OUwyNDAuMzgzIDk5QzIzNy45NjMgOTkgMjM2IDk3LjA2NTEgMjM2IDk0LjY3ODIgMjM2IDk0LjM3OTkgMjM2LjAzMSA5NC4wODg2IDIzNi4wODkgOTMuODA3MkwyMzYuMzM4IDkzLjAxNjIgMjM2Ljg1OCA5Mi4xMzE0IDI1OS40NzMgNTMuNjI5NCAyNTkuOTYxIDUyLjc5ODUgMjYwLjQwNyA1Mi4yNjU4QzI2MS4yIDUxLjQ4MzcgMjYyLjI5NiA1MSAyNjMuNTA2IDUxWk0yNjMuNTg2IDY2LjAxODNDMjYwLjczNyA2Ni4wMTgzIDI1OS4zMTMgNjcuMTI0NSAyNTkuMzEzIDY5LjMzNyAyNTkuMzEzIDY5LjYxMDIgMjU5LjMzMiA2OS44NjA4IDI1OS4zNzEgNzAuMDg4N0wyNjEuNzk1IDg0LjAxNjEgMjY1LjM4IDg0LjAxNjEgMjY3LjgyMSA2OS43NDc1QzI2Ny44NiA2OS43MzA5IDI2Ny44NzkgNjkuNTg3NyAyNjcuODc5IDY5LjMxNzkgMjY3Ljg3OSA2Ny4xMTgyIDI2Ni40NDggNjYuMDE4MyAyNjMuNTg2IDY2LjAxODNaTTI2My41NzYgODYuMDU0N0MyNjEuMDQ5IDg2LjA1NDcgMjU5Ljc4NiA4Ny4zMDA1IDI1OS43ODYgODkuNzkyMSAyNTkuNzg2IDkyLjI4MzcgMjYxLjA0OSA5My41Mjk1IDI2My41NzYgOTMuNTI5NSAyNjYuMTE2IDkzLjUyOTUgMjY3LjM4NyA5Mi4yODM3IDI2Ny4zODcgODkuNzkyMSAyNjcuMzg3IDg3LjMwMDUgMjY2LjExNiA4Ni4wNTQ3IDI2My41NzYgODYuMDU0N1oiIGZpbGw9IiNGRkU1MDAiIGZpbGwtcnVsZT0iZXZlbm9kZCIvPjwvZz48L3N2Zz4=) no-repeat 1rem/1.8rem, #b32121;
+    padding: 1rem 1rem 1rem 3.7rem;
+    color: white;
+}
+
+    .blazor-error-boundary::after {
+        content: "An error has occurred."
+    }
+
+.loading-progress {
+    position: absolute;
+    display: block;
+    width: 8rem;
+    height: 8rem;
+    inset: 20vh 0 auto 0;
+    margin: 0 auto 0 auto;
+}
+
+    .loading-progress circle {
+        fill: none;
+        stroke: #e0e0e0;
+        stroke-width: 0.6rem;
+        transform-origin: 50% 50%;
+        transform: rotate(-90deg);
+    }
+
+        .loading-progress circle:last-child {
+            stroke: #78BE21;
+            stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
+            transition: stroke-dasharray 0.05s ease-in-out;
+        }
+
+.loading-progress-text {
+    position: absolute;
+    text-align: center;
+    font-weight: bold;
+    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+}
+
+    .loading-progress-text:after {
+        content: var(--blazor-load-percentage-text, "Loading");
+    }
+
+code {
+    color: #c02d76;
+}
+
+.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
+    color: var(--bs-secondary-color);
+    text-align: end;
+}
+
+.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+    text-align: start;
+}

@@ -1,0 +1,325 @@
+﻿@page "/admin/entrees"
+@using Audit.Shared
+@inject HttpClient Http
+
+<PageTitle>Entrées</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+    <MudText Typo="Typo.h4">Entrées</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+               OnClick="OuvrirModal">
+        Ajouter une entrée
+    </MudButton>
+</MudStack>
+
+@if (entrees is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <MudTable Items="entrees" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
+        <HeaderContent>
+            <MudTh>Quartier</MudTh>
+            <MudTh>Rue</MudTh>
+            <MudTh>Numéro</MudTh>
+            <MudTh>Agent</MudTh>
+            <MudTh>Actif</MudTh>
+            <MudTh Style="text-align: right">Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Quartier">@context.Quartier</MudTd>
+            <MudTd DataLabel="Rue">@context.Rue</MudTd>
+            <MudTd DataLabel="Numéro">@context.Numero</MudTd>
+            <MudTd DataLabel="Agent">@context.Agent</MudTd>
+            <MudTd DataLabel="Actif">@(context.Actif ? "Oui" : "Non")</MudTd>
+            <MudTd DataLabel="Actions" Style="text-align: right">
+                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Modifier"
+                               OnClick="() => OuvrirModification(context)" />
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error" aria-label="Supprimer"
+                               OnClick="() => OuvrirSuppression(context)" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+<MudDialog @bind-Visible="afficherModal" Options="optionsModal">
+    <TitleContent>
+        Ajouter une entrée
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="formulaire">
+            <MudSelect T="Guid" Label="Quartier" @bind-Value="nouvelleEntree.IdQuartier"
+                       Variant="Variant.Outlined" Class="mb-3" ToStringFunc="@(id => id == Guid.Empty ? "" : quartiers.FirstOrDefault(q => q.Id == id)?.Nom)">
+                @foreach (var q in quartiers)
+                {
+                    <MudSelectItem Value="q.Id">@q.Nom</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudSelect T="Guid" Label="Rue" @bind-Value="nouvelleEntree.IdRue"
+                       Variant="Variant.Outlined" Class="mb-3" ToStringFunc="@(id => id == Guid.Empty ? "" : rues.FirstOrDefault(q => q.Id == id)?.Nom)">
+                @foreach (var r in rues)
+                {
+                    <MudSelectItem Value="r.Id">@r.Nom</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudTextField T="string" Label="Numéro" @bind-Value="nouvelleEntree.Numero"
+                          Required="true" RequiredError="Saisissez un numéro"
+                          MaxLength="20" Variant="Variant.Outlined" Class="mb-3" />
+
+            <MudSelect T="Guid?" Label="Agent" @bind-Value="nouvelleEntree.IdCdq" Clearable="true"
+                       Variant="Variant.Outlined" ToStringFunc="NomCdq">
+                @foreach (var u in cdqs)
+                {
+                    <MudSelectItem T="Guid?" Value="u.Id">@NomCdq(u.Id)</MudSelectItem>
+                }
+            </MudSelect>
+        </MudForm>
+
+        @if (erreur is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreur</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="FermerModal">Annuler</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Enregistrer">Ajouter</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="afficherModification" Options="optionsModal">
+    <TitleContent>
+        Modifier une entrée
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="formulaireModification">
+            <MudSelect T="Guid" Label="Quartier" @bind-Value="entreeModifiee.IdQuartier"
+                       Variant="Variant.Outlined" Class="mb-3" ToStringFunc="@(id => id == Guid.Empty ? "" : quartiers.FirstOrDefault(q => q.Id == id)?.Nom)">
+                @foreach (var q in quartiers)
+                {
+                    <MudSelectItem Value="q.Id">@q.Nom</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudSelect T="Guid" Label="Rue" @bind-Value="entreeModifiee.IdRue"
+                       Variant="Variant.Outlined" Class="mb-3" ToStringFunc="@(id => id == Guid.Empty ? "" : rues.FirstOrDefault(q => q.Id == id)?.Nom)">
+                @foreach (var r in rues)
+                {
+                    <MudSelectItem Value="r.Id">@r.Nom</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudTextField T="string" Label="Numéro" @bind-Value="entreeModifiee.Numero"
+                          Required="true" RequiredError="Saisissez un numéro"
+                          MaxLength="20" Variant="Variant.Outlined" Class="mb-3" />
+
+            <MudSelect T="Guid?" Label="Agent" @bind-Value="entreeModifiee.IdCdq" Clearable="true"
+                       Variant="Variant.Outlined" Class="mb-3" ToStringFunc="NomCdq">
+                @foreach (var u in cdqs)
+                {
+                    <MudSelectItem T="Guid?" Value="u.Id">@NomCdq(u.Id)</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudSwitch T="bool" @bind-Value="entreeModifiee.Actif" Label="Actif" Color="Color.Primary" />
+        </MudForm>
+
+        @if (erreurModification is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreurModification</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => afficherModification = false">Annuler</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="EnregistrerModification">Enregistrer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="afficherSuppression" Options="optionsModal">
+    <TitleContent>
+        Supprimer une entrée
+    </TitleContent>
+    <DialogContent>
+        <MudText>
+            Voulez-vous vraiment supprimer l'entrée « @entreeASupprimer?.Numero @entreeASupprimer?.Rue » (@entreeASupprimer?.Quartier) ?
+        </MudText>
+
+        @if (erreurSuppression is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreurSuppression</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => afficherSuppression = false">Annuler</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="ConfirmerSuppression">Supprimer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<EntreesDTO>? entrees;
+    private List<RueDTO> rues = new List<RueDTO>();
+    private List<QuartierDTO> quartiers = new List<QuartierDTO>();
+
+    private bool afficherModal;
+    private DialogOptions optionsModal = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false };
+    private MudForm formulaire = null!;
+    private CreateEntreeDTO nouvelleEntree = new CreateEntreeDTO();
+    private string? erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerEntrees();
+        rues = await Http.GetFromJsonAsync<List<RueDTO>>("api/rues/all");
+        quartiers = await Http.GetFromJsonAsync<List<QuartierDTO>>("api/quartiers/all");
+
+        var utilisateurs = await Http.GetFromJsonAsync<List<UtilisateurDTO>>("api/utilisateurs/all") ?? new List<UtilisateurDTO>();
+        // Seuls les utilisateurs actifs avec le rôle CDQ peuvent être liés à une entrée
+        cdqs = utilisateurs.Where(u => u.Actif && u.Role == Roles.Cdq).OrderBy(u => u.Nom).ThenBy(u => u.Prenom).ToList();
+    }
+
+    // ---------- CDQ ----------
+    private List<UtilisateurDTO> cdqs = new List<UtilisateurDTO>();
+
+    private string NomCdq(Guid? id)
+    {
+        var u = cdqs.FirstOrDefault(x => x.Id == id);
+        // Nom en premier : taper une lettre saute au premier agent dont le NOM commence par cette lettre
+        return u is null ? "" : u.Nom + " " + u.Prenom;
+    }
+
+    private async Task ChargerEntrees()
+    {
+        entrees = await Http.GetFromJsonAsync<List<EntreesDTO>>("api/entrees/all");
+    }
+
+    private void OuvrirModal()
+    {
+        nouvelleEntree = new CreateEntreeDTO();
+        erreur = null;
+        afficherModal = true;
+    }
+
+    private void FermerModal()
+    {
+        afficherModal = false;
+    }
+
+    private async Task Enregistrer()
+    {
+        await formulaire.ValidateAsync();
+        if (!formulaire.IsValid)
+            return;
+
+        erreur = null;
+        var reponse = await Http.PostAsJsonAsync("api/entrees", nouvelleEntree);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherModal = false;
+            await ChargerEntrees();
+        }
+        else
+        {
+            erreur = "L'enregistrement a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+
+    private Task<IEnumerable<string>> RechercherQuartiers(string texte, CancellationToken token)
+    {
+        var quartiers = (entrees ?? new List<EntreesDTO>()).Select(e => e.Quartier ?? "");
+        return Task.FromResult(Filtrer(quartiers, texte));
+    }
+
+    private Task<IEnumerable<string>> RechercherRues(string texte, CancellationToken token)
+    {
+        var rues = (entrees ?? new List<EntreesDTO>()).Select(e => e.Rue ?? "");
+        return Task.FromResult(Filtrer(rues, texte));
+    }
+
+    private static IEnumerable<string> Filtrer(IEnumerable<string> valeurs, string texte)
+    {
+        return valeurs
+            .Where(v => v != "")
+            .Distinct()
+            .Where(v => string.IsNullOrWhiteSpace(texte) || v.Contains(texte, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(v => v);
+    }
+
+    // ---------- Modification ----------
+    private bool afficherModification;
+    private MudForm formulaireModification = null!;
+    private EntreesDTO entreeModifiee = new EntreesDTO();
+    private string? erreurModification;
+
+    private void OuvrirModification(EntreesDTO entree)
+    {
+        // On travaille sur une copie : le tableau ne change pas tant qu'on n'a pas enregistré
+        Console.WriteLine(entree);
+        entreeModifiee = new EntreesDTO
+        {
+            Id = entree.Id,
+            IdQuartier = entree.IdQuartier,
+            IdRue = entree.IdRue,
+            IdCdq = entree.IdCdq,
+            Quartier = entree.Quartier,
+            Rue = entree.Rue,
+            Numero = entree.Numero,
+            Actif = entree.Actif
+        };
+        erreurModification = null;
+        afficherModification = true;
+    }
+
+    private async Task EnregistrerModification()
+    {
+        await formulaireModification.ValidateAsync();
+        if (!formulaireModification.IsValid)
+            return;
+
+        erreurModification = null;
+        var reponse = await Http.PutAsJsonAsync("api/entrees/" + entreeModifiee.Id, entreeModifiee);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherModification = false;
+            await ChargerEntrees();
+        }
+        else
+        {
+            erreurModification = "La modification a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+
+    // ---------- Suppression ----------
+    private bool afficherSuppression;
+    private EntreesDTO? entreeASupprimer;
+    private string? erreurSuppression;
+
+    private void OuvrirSuppression(EntreesDTO entree)
+    {
+        entreeASupprimer = entree;
+        erreurSuppression = null;
+        afficherSuppression = true;
+    }
+
+    private async Task ConfirmerSuppression()
+    {
+        if (entreeASupprimer is null)
+            return;
+
+        erreurSuppression = null;
+        var reponse = await Http.DeleteAsync("api/entrees/" + entreeASupprimer.Id);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherSuppression = false;
+            await ChargerEntrees();
+        }
+        else
+        {
+            erreurSuppression = "La suppression a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+}

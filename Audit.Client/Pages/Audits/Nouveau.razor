@@ -1,0 +1,317 @@
+@page "/audits/nouveau"
+@using Audit.Shared
+@inject HttpClient Http
+@inject ISnackbar Snackbar
+
+<PageTitle>Saisir un audit</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Saisir un audit</MudText>
+
+@if (entrees is null || utilisateurs is null || parties is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <MudForm @ref="formulaire">
+        @* ---------- 1. Informations générales ---------- *@
+        <div class="bloc">
+            <div class="titre-bloc">Informations générales</div>
+            <MudGrid Spacing="2">
+                <MudItem xs="12" md="6">
+                    <MudAutocomplete T="EntreesDTO" Label="Entrée" Value="entreeChoisie" ValueChanged="ChoisirEntree"
+                                     SearchFunc="RechercherEntrees" ToStringFunc="NomEntree"
+                                     Required="true" RequiredError="Choisissez une entrée"
+                                     ResetValueOnEmptyText="true" MaxItems="null"
+                                     Variant="Variant.Outlined" AdornmentIcon="@Icons.Material.Filled.Search" />
+                </MudItem>
+                <MudItem xs="12" md="6">
+                    <MudDatePicker Label="Date de l'audit" @bind-Date="dateAudit"
+                                   Required="true" RequiredError="Choisissez une date"
+                                   DateFormat="dd/MM/yyyy" Variant="Variant.Outlined" />
+                </MudItem>
+                @if (entreeChoisie is not null)
+                {
+                    <MudItem xs="12">
+                        @if (campagne is not null)
+                        {
+                            <MudAlert Severity="Severity.Info" Dense="true">
+                                Audit n°@campagne.Numero de @campagne.Annee pour cette entrée
+                            </MudAlert>
+                        }
+                        else if (erreurCampagne is not null)
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true">@erreurCampagne</MudAlert>
+                        }
+                    </MudItem>
+                }
+                <MudItem xs="12" md="6">
+                    <MudSelect T="Guid" Label="Personne observée" @bind-Value="audit.IdObserve"
+                               ToStringFunc="NomUtilisateur" Variant="Variant.Outlined">
+                        @foreach (var u in utilisateurs)
+                        {
+                            <MudSelectItem Value="u.Id">@u.Prenom @u.Nom</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            </MudGrid>
+        </div>
+
+        @* ---------- 2. Grille : une carte par partie, une ligne par sous-partie ---------- *@
+        @foreach (var partie in parties)
+        {
+            <div class="bloc partie">
+                <div class="titre-bloc">
+                    <span class="numero-partie">@partie.Ordre</span>
+                    <span class="nom-partie">@partie.Nom</span>
+                    <span class="pourcentage">@AfficherPourcentage(partie.SousParties.Select(sp => notes[sp.Id]))</span>
+                </div>
+
+                @foreach (var sp in partie.SousParties)
+                {
+                    <div class="ligne-note">
+                        <span class="nom-sous-partie">
+                            <span class="numero-sous-partie">@partie.Ordre.@sp.Ordre</span>
+                            @sp.Nom
+                        </span>
+                        <div class="boutons-note">
+                            @for (int n = NoteMin; n <= NoteMax; n++)
+                            {
+                                int valeur = n;
+                                <button type="button"
+                                        class="bouton-note @(notes[sp.Id] == valeur ? "choisi" : "")"
+                                        @onclick="() => ChoisirNote(sp.Id, valeur)">
+                                    @valeur
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        @* ---------- 3. Remarques ---------- *@
+        <div class="bloc">
+            <div class="titre-bloc">Remarques</div>
+            <MudTextField T="string" Label="Vitres" @bind-Value="audit.Vitres"
+                          MaxLength="255" Variant="Variant.Outlined" Class="mb-3" />
+            <MudTextField T="string" Label="Infos" @bind-Value="audit.Infos"
+                          MaxLength="255" Variant="Variant.Outlined" Class="mb-3" />
+            <MudTextField T="string" Label="Commentaires" @bind-Value="audit.Commentaires"
+                          Lines="4" MaxLength="1000" Counter="1000" Variant="Variant.Outlined" Class="mb-3" />
+            <MudSwitch T="bool" @bind-Value="audit.EstSigne" Label="Audit signé" Color="Color.Primary" />
+        </div>
+    </MudForm>
+
+    @if (erreur is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">@erreur</MudAlert>
+    }
+
+    @* ---------- Barre du bas, toujours visible : avancement + enregistrer ---------- *@
+    <div class="barre-bas">
+        <div class="resume">
+            <span class="pourcentage-total">Total : @AfficherPourcentage(notes.Values)</span>
+            <span class="avancement">@NombreNotees / @notes.Count notées</span>
+        </div>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                   OnClick="Enregistrer" Disabled="enregistrementEnCours">
+            Enregistrer
+        </MudButton>
+    </div>
+}
+
+@code {
+    // Échelle des notes : à adapter à votre grille
+    private const int NoteMin = 0;
+    private const int NoteMax = 2;
+
+    private List<EntreesDTO>? entrees;
+    private List<UtilisateurDTO>? utilisateurs;
+    private List<PartieDTO>? parties;
+
+    private MudForm formulaire = null!;
+    private AuditDTO audit = new AuditDTO();
+    private EntreesDTO? entreeChoisie;
+    private DateTime? dateAudit = DateTime.Today;
+
+    // Entrée choisie depuis la page d'accueil : audits/nouveau?entree=...
+    [SupplyParameterFromQuery(Name = "entree")]
+    public Guid? IdEntreeDepart { get; set; }
+
+    [SupplyParameterFromQuery(Name = "agent")]
+    public Guid? IdAgentDepart { get; set; }
+
+    // Campagne de l'audit : la prochaine de l'année pour l'entrée choisie (n°1, puis 2, 3, 4)
+    private CampagneDTO? campagne;
+    private string? erreurCampagne;
+
+    // Note de chaque sous-partie (null = pas encore notée)
+    private Dictionary<Guid, int?> notes = new Dictionary<Guid, int?>();
+
+    private string? erreur;
+    private bool enregistrementEnCours;
+
+    private int NombreNotees => notes.Values.Count(n => n != null);
+
+    // Pourcentage sur ce qui est noté seulement : somme des notes / (nombre noté × note max)
+    // Renvoie "–" tant que rien n'est noté
+    private string AfficherPourcentage(IEnumerable<int?> listeNotes)
+    {
+        var notees = listeNotes.Where(n => n != null).Select(n => n!.Value).ToList();
+        if (notees.Count == 0)
+            return "–";
+
+        double pourcentage = notees.Sum() * 100.0 / (notees.Count * NoteMax);
+        // Arrondi au dixième, avec une virgule : 66,7 %
+        return pourcentage.ToString("0.0", new System.Globalization.CultureInfo("fr-FR")) + " %";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var toutesEntrees = await Http.GetFromJsonAsync<List<EntreesDTO>>("api/entrees/all") ?? new List<EntreesDTO>();
+        entrees = toutesEntrees.Where(e => e.Actif).ToList();
+
+        var tousUtilisateurs = await Http.GetFromJsonAsync<List<UtilisateurDTO>>("api/utilisateurs/all") ?? new List<UtilisateurDTO>();
+        utilisateurs = tousUtilisateurs.Where(u => u.Actif).OrderBy(u => u.Nom).ThenBy(u => u.Prenom).ToList();
+
+        // Entrée venue de l'accueil : on la choisit (ce qui charge sa campagne et son agent)
+        if (IdEntreeDepart is not null)
+            await ChoisirEntree(entrees.FirstOrDefault(e => e.Id == IdEntreeDepart));
+
+        // Agent venu de l'accueil (seulement s'il est dans la liste)
+        if (IdAgentDepart is not null && utilisateurs.Any(u => u.Id == IdAgentDepart))
+            audit.IdObserve = IdAgentDepart.Value;
+
+        // Seulement les parties et sous-parties actives, dans l'ordre
+        var toutesParties = await Http.GetFromJsonAsync<List<PartieDTO>>("api/parties/all") ?? new List<PartieDTO>();
+        parties = toutesParties
+            .Where(p => p.Actif)
+            .OrderBy(p => p.Ordre)
+            .ToList();
+        foreach (var p in parties)
+            p.SousParties = p.SousParties.Where(sp => sp.Actif).OrderBy(sp => sp.Ordre).ToList();
+
+        ReinitialiserNotes();
+    }
+
+    private void ReinitialiserNotes()
+    {
+        notes = new Dictionary<Guid, int?>();
+        foreach (var p in parties!)
+            foreach (var sp in p.SousParties)
+                notes[sp.Id] = null;
+    }
+
+    // Toucher la note déjà choisie l'enlève
+    private void ChoisirNote(Guid idSousPartie, int valeur)
+    {
+        notes[idSousPartie] = notes[idSousPartie] == valeur ? null : valeur;
+    }
+
+    // ---------- Recherche d'entrée : on tape une partie du numéro, de la rue ou du quartier ----------
+    private Task<IEnumerable<EntreesDTO>> RechercherEntrees(string texte, CancellationToken token)
+    {
+        IEnumerable<EntreesDTO> resultat = entrees!;
+        if (!string.IsNullOrWhiteSpace(texte))
+            resultat = resultat.Where(e => NomEntree(e).Contains(texte, StringComparison.OrdinalIgnoreCase));
+
+        return Task.FromResult(resultat.OrderBy(e => e.Quartier).ThenBy(e => e.Rue).ThenBy(e => e.Numero).AsEnumerable());
+    }
+
+    private string NomEntree(EntreesDTO? e)
+    {
+        return e is null ? "" : e.Numero + " " + e.Rue + " (" + e.Quartier + ")";
+    }
+
+    private string NomUtilisateur(Guid id)
+    {
+        if (id == Guid.Empty)
+            return "";
+        var u = utilisateurs?.FirstOrDefault(x => x.Id == id);
+        return u is null ? "" : u.Prenom + " " + u.Nom;
+    }
+
+    // ---------- Choix de l'entrée : on charge sa prochaine campagne et son agent ----------
+    private async Task ChoisirEntree(EntreesDTO? entree)
+    {
+        entreeChoisie = entree;
+        campagne = null;
+        erreurCampagne = null;
+        audit.IdCampagne = Guid.Empty;
+
+        if (entree is null)
+            return;
+
+        // Agent de l'entrée, s'il est dans la liste
+        if (entree.IdCdq is not null && utilisateurs!.Any(u => u.Id == entree.IdCdq))
+            audit.IdObserve = entree.IdCdq.Value;
+
+        var reponse = await Http.GetAsync("api/audits/campagne/" + entree.Id + "/suivante");
+        if (reponse.IsSuccessStatusCode)
+        {
+            campagne = await reponse.Content.ReadFromJsonAsync<CampagneDTO>();
+            audit.IdCampagne = campagne!.Id;
+        }
+        else
+        {
+            erreurCampagne = await reponse.Content.ReadAsStringAsync();
+            if (erreurCampagne == "")
+                erreurCampagne = "Impossible de trouver la campagne (" + (int)reponse.StatusCode + ").";
+        }
+    }
+
+    // ---------- Enregistrement ----------
+    private async Task Enregistrer()
+    {
+        erreur = null;
+        await formulaire.ValidateAsync();
+        if (!formulaire.IsValid)
+            return;
+
+        if (audit.IdCampagne == Guid.Empty)
+        {
+            erreur = erreurCampagne ?? "Aucune campagne trouvée pour cette entrée.";
+            return;
+        }
+
+        // Required ne marche pas sur un Guid : on vérifie à la main
+        if (audit.IdObserve == Guid.Empty)
+        {
+            erreur = "Choisissez la personne observée.";
+            return;
+        }
+
+        audit.IdEntree = entreeChoisie!.Id;
+        audit.Date = DateOnly.FromDateTime(dateAudit!.Value);
+
+        // Champs texte vides : on envoie "" plutôt que null
+        audit.Infos ??= "";
+        audit.Vitres ??= "";
+        audit.Commentaires ??= "";
+        audit.Notes = notes.Select(n => new NoteSousPartieDTO { IdSousPartie = n.Key, Note = n.Value }).ToList();
+
+        enregistrementEnCours = true;
+        var reponse = await Http.PostAsJsonAsync("api/audits", audit);
+        enregistrementEnCours = false;
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            Snackbar.Add("Audit enregistré.", Severity.Success);
+
+            // On garde la personne observée et la date pour enchaîner sur l'entrée suivante
+            // (la campagne dépend de l'entrée : elle sera rechargée au choix de la prochaine entrée)
+            audit = new AuditDTO { IdObserve = audit.IdObserve };
+            entreeChoisie = null;
+            campagne = null;
+            ReinitialiserNotes();
+        }
+        else
+        {
+            string message = await reponse.Content.ReadAsStringAsync();
+            erreur = (int)reponse.StatusCode == 400 && message != ""
+                ? message
+                : "L'enregistrement a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+}

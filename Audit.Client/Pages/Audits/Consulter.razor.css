@@ -1,0 +1,200 @@
+/* Styles propres à la page de consultation d'un audit (lecture seule) */
+
+.entete-page {
+    margin: -8px 0 8px -8px;
+}
+
+.sous-titre {
+    color: #64748B;
+}
+
+/* ---------- Blocs ---------- */
+.bloc {
+    background: #FFFFFF;
+    border: 1px solid #E6EBF0;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.bloc.partie {
+    border-top: 4px solid #78BE21;
+    padding: 0;
+    overflow: hidden;
+}
+
+.titre-bloc {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #1B2A35;
+    margin-bottom: 12px;
+}
+
+.bloc.partie .titre-bloc {
+    background: #F8FAFC;
+    border-bottom: 1px solid #E6EBF0;
+    padding: 12px 16px;
+    margin-bottom: 0;
+}
+
+.numero-partie {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #2E5168;
+    color: #FFFFFF;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.nom-partie {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.pourcentage {
+    flex-shrink: 0;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #EEF7E3;
+    color: #4F8A12;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+/* ---------- Informations : libellé gris au-dessus, valeur en dessous ---------- */
+.infos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px 24px;
+}
+
+.info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.info-large {
+    grid-column: 1 / -1;
+}
+
+.libelle {
+    color: #64748B;
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.valeur {
+    color: #1B2A35;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.commentaires {
+    white-space: pre-wrap;
+}
+
+/* ---------- Lignes des sous-parties ---------- */
+.ligne-note {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 48px;
+    padding: 8px 16px;
+    border-bottom: 1px solid #EEF2F5;
+}
+
+.ligne-note:last-child {
+    border-bottom: none;
+}
+
+.nom-sous-partie {
+    flex: 1;
+    min-width: 0;
+    color: #1B2A35;
+    overflow-wrap: anywhere;
+}
+
+.numero-sous-partie {
+    display: inline-block;
+    min-width: 36px;
+    margin-right: 6px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #EEF7E3;
+    color: #4F8A12;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+/* Note affichée (non cliquable) : 0 rouge, 1 orange, 2 vert */
+.note-lue {
+    flex-shrink: 0;
+    min-width: 44px;
+    padding: 4px 12px;
+    border-radius: 10px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.note-0 {
+    background: #FDE2E1;
+    color: #B42318;
+}
+
+.note-1 {
+    background: #FFF0D1;
+    color: #9A5B00;
+}
+
+.note-2 {
+    background: #E3F4D2;
+    color: #3F7A0E;
+}
+
+.non-notee {
+    background: #F1F5F9;
+    color: #94A3B8;
+    font-weight: 500;
+    font-size: 0.85rem;
+}
+
+/* ---------- Barre du bas : total ---------- */
+.barre-bas {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin: 0 -16px;
+    padding: 12px 16px;
+    background: #FFFFFF;
+    border-top: 1px solid #E6EBF0;
+    box-shadow: 0 -4px 12px rgba(15, 30, 45, 0.06);
+}
+
+.pourcentage-total {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #1B2A35;
+}
+
+.avancement {
+    color: #64748B;
+    font-size: 0.85rem;
+    font-weight: 500;
+}

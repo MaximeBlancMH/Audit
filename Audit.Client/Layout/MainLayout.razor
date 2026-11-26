@@ -1,0 +1,78 @@
+﻿@inherits LayoutComponentBase
+
+<MudThemeProvider Theme="theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                       Color="Color.Inherit"
+                       Edge="Edge.Start"
+                       OnClick="BasculerMenu"
+                       aria-label="Ouvrir le menu" />
+        <a href="" class="logo-appbar" aria-label="Accueil">
+            <img src="logo-bandeau.png" alt="Mâcon Habitat" />
+        </a>
+        <MudSpacer />
+        @* Plus tard : nom de l'utilisateur connecté, indicateur hors ligne *@
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="menuOuvert"
+               Variant="DrawerVariant.Responsive"
+               Breakpoint="Breakpoint.Md"
+               ClipMode="DrawerClipMode.Always"
+               Elevation="0">
+        <NavMenu />
+    </MudDrawer>
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-8">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool menuOuvert = true;
+
+    private void BasculerMenu() => menuOuvert = !menuOuvert;
+
+    private readonly MudTheme theme = new()
+    {
+        // Couleurs du logo Mâcon Habitat : bleu marine #2E5168 et vert #78BE21
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#2E5168",              // même couleur que theme_color du manifeste
+            PrimaryDarken = "#1F3A4C",
+            Secondary = "#78BE21",
+            SecondaryDarken = "#4F8A12",
+            SecondaryContrastText = "#2E5168", // texte marine sur fond vert, plus lisible que le blanc
+            Success = "#4F8A12",
+            AppbarBackground = "#2E5168",
+            AppbarText = "#FFFFFF",
+            Background = "#F5F7FA",
+            DrawerText = "#2E5168",
+            DrawerIcon = "#2E5168",
+            Surface = "#FFFFFF",
+            DrawerBackground = "#FFFFFF",
+            TextPrimary = "#1B2A35",
+            TextSecondary = "#64748B",
+            LinesDefault = "#E6EBF0",
+            TableLines = "#EEF2F5",
+            Divider = "#E6EBF0"
+        },
+        // Style moderne : police Inter, boutons sans majuscules, coins arrondis
+        Typography = new Typography
+        {
+            Default = new DefaultTypography { FontFamily = new[] { "Inter", "Segoe UI", "sans-serif" } },
+            H4 = new H4Typography { FontFamily = new[] { "Inter", "Segoe UI", "sans-serif" }, FontWeight = "700", FontSize = "1.75rem", LetterSpacing = "-0.02em" },
+            Button = new ButtonTypography { FontFamily = new[] { "Inter", "Segoe UI", "sans-serif" }, FontWeight = "600", TextTransform = "none" }
+        },
+        LayoutProperties = new LayoutProperties
+        {
+            DefaultBorderRadius = "12px"
+        }
+    };
+}

@@ -1,0 +1,237 @@
+/* Styles propres à la page Grille d'audit (ne s'appliquent qu'à cette page) */
+
+/* ---------- En-tête de page : titre à gauche, bouton à droite ---------- */
+.entete-page {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.titre-page {
+    min-width: 0;
+}
+
+.entete-page ::deep .mud-button-root {
+    white-space: nowrap;
+}
+
+/* ---------- Carte d'une partie : liseré vert en haut, coins arrondis ---------- */
+.carte-partie {
+    height: 100%;
+    background: #FFFFFF;
+    border: 1px solid #E6EBF0;
+    border-top: 4px solid #78BE21;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: box-shadow 0.2s ease;
+}
+
+.carte-partie:hover {
+    box-shadow: 0 8px 24px rgba(15, 30, 45, 0.08);
+}
+
+/* Une partie repliée ne prend que la hauteur de son en-tête */
+.carte-partie.repliee {
+    height: auto;
+}
+
+/* ---------- En-tête : numéro, titre (nom + nombre), boutons ---------- */
+.entete-partie {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 10px 12px 18px;
+    background: #F8FAFC;
+    border-bottom: 1px solid #E6EBF0;
+}
+
+.carte-partie.repliee .entete-partie {
+    border-bottom: none;
+}
+
+.numero-partie {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #2E5168;
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Zone cliquable qui replie / déplie la partie */
+.titre-partie {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.nom-partie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #1B2A35;
+    overflow-wrap: anywhere;
+}
+
+.nombre-sous-parties {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.8rem;
+    color: #64748B;
+}
+
+/* ---------- Lignes des sous-parties ---------- */
+.sous-partie {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 48px;
+    padding: 6px 10px 6px 18px;
+    border-bottom: 1px solid #EEF2F5;
+}
+
+/* Pas de double trait entre la dernière sous-partie et le bouton d'ajout */
+.sous-partie + .pied-partie {
+    border-top: none;
+}
+
+.sous-partie:hover {
+    background: #F8FAFC;
+}
+
+/* Numéro « 1.2 » dans une pastille verte */
+.numero-sous-partie {
+    flex-shrink: 0;
+    min-width: 40px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #EEF7E3;
+    color: #4F8A12;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.nom-sous-partie {
+    flex: 1;
+    min-width: 0;
+    color: #1B2A35;
+    overflow-wrap: anywhere;
+}
+
+.aucune-sous-partie {
+    padding: 14px 18px;
+    color: #64748B;
+    font-size: 0.9rem;
+    font-style: italic;
+}
+
+/* ---------- Boutons modifier / supprimer, collés à droite ---------- */
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+/* ---------- Bas de carte : bouton « Ajouter une sous-partie » ---------- */
+.pied-partie {
+    padding: 6px 10px;
+    border-top: 1px solid #EEF2F5;
+}
+
+/* ---------- Éléments désactivés : grisés ---------- */
+.badge-inactif {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #F1F5F9;
+    color: #64748B;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.carte-partie.inactive {
+    border-top-color: #CBD5E1;
+}
+
+.carte-partie.inactive .numero-partie {
+    background: #94A3B8;
+}
+
+.sous-partie.inactive .nom-sous-partie,
+.sous-partie.inactive .numero-sous-partie {
+    opacity: 0.5;
+}
+
+/* ---------- Écran tactile (téléphone, tablette) : cibles plus grandes pour le doigt ---------- */
+@media (pointer: coarse) {
+    .actions ::deep .mud-icon-button {
+        padding: 10px;
+    }
+
+    .actions {
+        gap: 8px;
+    }
+
+    .sous-partie {
+        min-height: 56px;
+    }
+
+    .carte-partie:hover,
+    .sous-partie:hover {
+        box-shadow: none;
+        background: inherit;
+    }
+
+    /* Le bouton d'ajout de sous-partie prend toute la largeur : facile à toucher */
+    .pied-partie ::deep .mud-button-root {
+        width: 100%;
+        min-height: 44px;
+    }
+}
+
+/* ---------- Téléphone (moins de 600px) ---------- */
+@media (max-width: 599.98px) {
+    /* Bouton « Ajouter une partie » sous le titre, en pleine largeur */
+    .entete-page {
+        margin-bottom: 16px;
+    }
+
+    .entete-page ::deep .mud-button-root {
+        width: 100%;
+        min-height: 44px;
+    }
+
+    .entete-partie {
+        padding: 10px 6px 10px 14px;
+        gap: 10px;
+    }
+
+    .nom-partie {
+        font-size: 1rem;
+    }
+
+    .sous-partie {
+        padding: 4px 6px 4px 14px;
+        gap: 10px;
+    }
+}

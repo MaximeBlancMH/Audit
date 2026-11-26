@@ -1,0 +1,361 @@
+@page "/admin/grille"
+@using Audit.Shared
+@inject HttpClient Http
+
+<PageTitle>Grille d'audit</PageTitle>
+
+@* En-tête de page : sur téléphone, le bouton passe sous le titre en pleine largeur *@
+<div class="entete-page">
+    <div class="titre-page">
+        <MudText Typo="Typo.h4" Class="mb-1">Grille d'audit</MudText>
+        <MudText Typo="Typo.body2" Style="color: var(--mud-palette-text-secondary)">
+            Les parties et sous-parties notées lors d'un audit.
+        </MudText>
+    </div>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+               OnClick="OuvrirAjoutPartie">
+        Ajouter une partie
+    </MudButton>
+</div>
+
+@if (parties is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else if (parties.Count == 0)
+{
+    <MudText>Aucune partie.</MudText>
+}
+else
+{
+    <MudGrid Spacing="3">
+        @foreach (var partie in parties.OrderBy(p => p.Ordre))
+        {
+            @* 1 colonne sur téléphone et tablette, 2 colonnes sur grand écran *@
+            <MudItem xs="12" lg="6">
+                <div class="carte-partie @(partie.Actif ? "" : "inactive") @(EstRepliee(partie) ? "repliee" : "")">
+
+                    @* En-tête de la partie : toucher le titre replie / déplie la partie *@
+                    <div class="entete-partie">
+                        <span class="numero-partie">@partie.Ordre</span>
+                        <div class="titre-partie" @onclick="() => BasculerPartie(partie)"
+                             role="button" aria-expanded="@(!EstRepliee(partie))">
+                            <span class="nom-partie">
+                                @partie.Nom
+                                @if (!partie.Actif)
+                                {
+                                    <span class="badge-inactif">Inactif</span>
+                                }
+                            </span>
+                            <span class="nombre-sous-parties">
+                                @partie.SousParties.Count sous-partie@(partie.SousParties.Count > 1 ? "s" : "")
+                                <MudIcon Icon="@(EstRepliee(partie) ? Icons.Material.Filled.ExpandMore : Icons.Material.Filled.ExpandLess)"
+                                         Size="Size.Small" />
+                            </span>
+                        </div>
+                        <span class="actions">
+                            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Modifier la partie"
+                                           OnClick="() => OuvrirModificationPartie(partie)" />
+                            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error" aria-label="Supprimer la partie"
+                                           OnClick="() => OuvrirSuppressionPartie(partie)" />
+                        </span>
+                    </div>
+
+                    @* Sous-parties de la partie (cachées si la partie est repliée) *@
+                    @if (EstRepliee(partie))
+                    {
+                        @* rien : la partie est repliée *@
+                    }
+                    else if (partie.SousParties.Count == 0)
+                    {
+                        <div class="aucune-sous-partie">Aucune sous-partie.</div>
+                    }
+                    else
+                    {
+                        @foreach (var sousPartie in partie.SousParties.OrderBy(s => s.Ordre))
+                        {
+                            <div class="sous-partie @(sousPartie.Actif ? "" : "inactive")">
+                                <span class="numero-sous-partie">@(partie.Ordre + "." + sousPartie.Ordre)</span>
+                                <span class="nom-sous-partie">@sousPartie.Nom</span>
+                                @if (!sousPartie.Actif)
+                                {
+                                    <span class="badge-inactif">Inactif</span>
+                                }
+                                <span class="actions">
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Modifier la sous-partie"
+                                                   OnClick="() => OuvrirModificationSousPartie(partie, sousPartie)" />
+                                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error" aria-label="Supprimer la sous-partie"
+                                                   OnClick="() => OuvrirSuppressionSousPartie(sousPartie)" />
+                                </span>
+                            </div>
+                        }
+                    }
+
+                    @* Bouton d'ajout d'une sous-partie dans cette partie *@
+                    @if (!EstRepliee(partie))
+                    {
+                        <div class="pied-partie">
+                            <MudButton Variant="Variant.Text" Color="Color.Primary"
+                                       StartIcon="@Icons.Material.Filled.Add"
+                                       OnClick="() => OuvrirAjoutSousPartie(partie)">
+                                Ajouter une sous-partie
+                            </MudButton>
+                        </div>
+                    }
+                </div>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@* ---------- Modal partie (ajout et modification) ---------- *@
+<MudDialog @bind-Visible="afficherModalPartie" Options="optionsModal">
+    <TitleContent>
+        @(partieEditee.Id == Guid.Empty ? "Ajouter une partie" : "Modifier une partie")
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="formulairePartie">
+            <MudTextField T="string" Label="Nom" @bind-Value="partieEditee.Nom"
+                          Required="true" RequiredError="Saisissez un nom"
+                          MaxLength="255" Variant="Variant.Outlined" Class="mb-3" />
+
+            <MudNumericField T="int" Label="Ordre" @bind-Value="partieEditee.Ordre"
+                             Min="1" Variant="Variant.Outlined" Class="mb-3" />
+
+            <MudSwitch T="bool" @bind-Value="partieEditee.Actif" Label="Actif" Color="Color.Primary" />
+        </MudForm>
+
+        @if (erreurPartie is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreurPartie</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => afficherModalPartie = false">Annuler</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="EnregistrerPartie">Enregistrer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@* ---------- Modal sous-partie (ajout et modification) ---------- *@
+<MudDialog @bind-Visible="afficherModalSousPartie" Options="optionsModal">
+    <TitleContent>
+        @(sousPartieEditee.Id == Guid.Empty ? "Ajouter une sous-partie" : "Modifier une sous-partie")
+        <MudText Typo="Typo.body2" Style="color: var(--mud-palette-text-secondary)">Partie : @nomPartieSousPartie</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="formulaireSousPartie">
+            <MudTextField T="string" Label="Nom" @bind-Value="sousPartieEditee.Nom"
+                          Required="true" RequiredError="Saisissez un nom"
+                          MaxLength="255" Variant="Variant.Outlined" Class="mb-3" />
+
+            <MudNumericField T="int" Label="Ordre" @bind-Value="sousPartieEditee.Ordre"
+                             Min="1" Variant="Variant.Outlined" Class="mb-3" />
+
+            <MudSwitch T="bool" @bind-Value="sousPartieEditee.Actif" Label="Actif" Color="Color.Primary" />
+        </MudForm>
+
+        @if (erreurSousPartie is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreurSousPartie</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => afficherModalSousPartie = false">Annuler</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="EnregistrerSousPartie">Enregistrer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@* ---------- Modal de confirmation de suppression (partie ou sous-partie) ---------- *@
+<MudDialog @bind-Visible="afficherSuppression" Options="optionsModal">
+    <TitleContent>
+        @titreSuppression
+    </TitleContent>
+    <DialogContent>
+        <MudText>Voulez-vous vraiment supprimer « @nomASupprimer » ?</MudText>
+
+        @if (erreurSuppression is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreurSuppression</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => afficherSuppression = false">Annuler</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="ConfirmerSuppression">Supprimer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<PartieDTO>? parties;
+    private DialogOptions optionsModal = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerParties();
+    }
+
+    private async Task ChargerParties()
+    {
+        parties = await Http.GetFromJsonAsync<List<PartieDTO>>("api/parties/all");
+    }
+
+    // ---------- Replier / déplier une partie ----------
+    private HashSet<Guid> partiesRepliees = new HashSet<Guid>();
+
+    private bool EstRepliee(PartieDTO partie) => partiesRepliees.Contains(partie.Id);
+
+    private void BasculerPartie(PartieDTO partie)
+    {
+        if (!partiesRepliees.Remove(partie.Id))
+            partiesRepliees.Add(partie.Id);
+    }
+
+    // ---------- Partie : ajout et modification ----------
+    private bool afficherModalPartie;
+    private MudForm formulairePartie = null!;
+    private PartieDTO partieEditee = new PartieDTO();
+    private string? erreurPartie;
+
+    private void OuvrirAjoutPartie()
+    {
+        // L'ordre proposé est le suivant du plus grand existant
+        int ordreSuivant = (parties is null || parties.Count == 0) ? 1 : parties.Max(p => p.Ordre) + 1;
+        partieEditee = new PartieDTO { Ordre = ordreSuivant, Actif = true };
+        erreurPartie = null;
+        afficherModalPartie = true;
+    }
+
+    private void OuvrirModificationPartie(PartieDTO partie)
+    {
+        // On travaille sur une copie : la carte ne change pas tant qu'on n'a pas enregistré
+        partieEditee = new PartieDTO { Id = partie.Id, Nom = partie.Nom, Ordre = partie.Ordre, Actif = partie.Actif };
+        erreurPartie = null;
+        afficherModalPartie = true;
+    }
+
+    private async Task EnregistrerPartie()
+    {
+        await formulairePartie.ValidateAsync();
+        if (!formulairePartie.IsValid)
+            return;
+
+        erreurPartie = null;
+        HttpResponseMessage reponse;
+        if (partieEditee.Id == Guid.Empty)
+            reponse = await Http.PostAsJsonAsync("api/parties", partieEditee);
+        else
+            reponse = await Http.PutAsJsonAsync("api/parties/" + partieEditee.Id, partieEditee);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherModalPartie = false;
+            await ChargerParties();
+        }
+        else
+        {
+            erreurPartie = "L'enregistrement a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+
+    // ---------- Sous-partie : ajout et modification ----------
+    private bool afficherModalSousPartie;
+    private MudForm formulaireSousPartie = null!;
+    private SousPartieDTO sousPartieEditee = new SousPartieDTO();
+    private string? nomPartieSousPartie;
+    private string? erreurSousPartie;
+
+    private void OuvrirAjoutSousPartie(PartieDTO partie)
+    {
+        int ordreSuivant = partie.SousParties.Count == 0 ? 1 : partie.SousParties.Max(s => s.Ordre) + 1;
+        sousPartieEditee = new SousPartieDTO { IdPartie = partie.Id, Ordre = ordreSuivant, Actif = true };
+        nomPartieSousPartie = partie.Nom;
+        erreurSousPartie = null;
+        afficherModalSousPartie = true;
+    }
+
+    private void OuvrirModificationSousPartie(PartieDTO partie, SousPartieDTO sousPartie)
+    {
+        sousPartieEditee = new SousPartieDTO
+        {
+            Id = sousPartie.Id,
+            IdPartie = partie.Id,
+            Nom = sousPartie.Nom,
+            Ordre = sousPartie.Ordre,
+            Actif = sousPartie.Actif
+        };
+        nomPartieSousPartie = partie.Nom;
+        erreurSousPartie = null;
+        afficherModalSousPartie = true;
+    }
+
+    private async Task EnregistrerSousPartie()
+    {
+        await formulaireSousPartie.ValidateAsync();
+        if (!formulaireSousPartie.IsValid)
+            return;
+
+        erreurSousPartie = null;
+        HttpResponseMessage reponse;
+        if (sousPartieEditee.Id == Guid.Empty)
+            reponse = await Http.PostAsJsonAsync("api/parties/sousparties", sousPartieEditee);
+        else
+            reponse = await Http.PutAsJsonAsync("api/parties/" + sousPartieEditee.IdPartie + "/sousparties/" + sousPartieEditee.Id, sousPartieEditee);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherModalSousPartie = false;
+            await ChargerParties();
+        }
+        else
+        {
+            erreurSousPartie = "L'enregistrement a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+
+    // ---------- Suppression (partie ou sous-partie) ----------
+    private bool afficherSuppression;
+    private string? titreSuppression;
+    private string? nomASupprimer;
+    private string? urlSuppression;
+    private string? erreurSuppression;
+
+    private void OuvrirSuppressionPartie(PartieDTO partie)
+    {
+        titreSuppression = "Supprimer une partie";
+        nomASupprimer = partie.Nom;
+        urlSuppression = "api/parties/" + partie.Id;
+        erreurSuppression = null;
+        afficherSuppression = true;
+    }
+
+    private void OuvrirSuppressionSousPartie(SousPartieDTO sousPartie)
+    {
+        titreSuppression = "Supprimer une sous-partie";
+        nomASupprimer = sousPartie.Nom;
+        urlSuppression = "api/parties/sousparties/" + sousPartie.Id;
+        erreurSuppression = null;
+        afficherSuppression = true;
+    }
+
+    private async Task ConfirmerSuppression()
+    {
+        if (urlSuppression is null)
+            return;
+
+        erreurSuppression = null;
+        var reponse = await Http.DeleteAsync(urlSuppression);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherSuppression = false;
+            await ChargerParties();
+        }
+        else
+        {
+            // Message renvoyé par le serveur (BadRequest), sinon message générique
+            string message = await reponse.Content.ReadAsStringAsync();
+            erreurSuppression = (int)reponse.StatusCode == 400 && message != ""
+                ? message
+                : "La suppression a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+}

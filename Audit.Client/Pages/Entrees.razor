@@ -1,0 +1,48 @@
+﻿@page "/entrees"
+@using Audit.Shared
+@inject HttpClient Http
+
+<PageTitle>Entrées</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Entrées</MudText>
+
+@if (entrees is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <MudTable Items="entrees" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
+        <HeaderContent>
+            <MudTh>Quartier</MudTh>
+            <MudTh>Rue</MudTh>
+            <MudTh>Numéro</MudTh>
+            <MudTh>1er audit</MudTh>
+            <MudTh>2e audit</MudTh>
+            <MudTh>3e audit</MudTh>
+            <MudTh>4e audit</MudTh>
+            <MudTh>Moyenne</MudTh>
+            <MudTh>Agent</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Quartier">@context.Quartier</MudTd>
+            <MudTd DataLabel="Rue">@context.Rue</MudTd>
+            <MudTd DataLabel="Numéro">@context.Numero</MudTd>
+            <MudTd DataLabel="1er audit">@context.Premier_Audit</MudTd>
+            <MudTd DataLabel="2e audit">@context.Deuxieme_Audit</MudTd>
+            <MudTd DataLabel="3e audit">@context.Troisieme_Audit</MudTd>
+            <MudTd DataLabel="4e audit">@context.Quatrieme_Audit</MudTd>
+            <MudTd DataLabel="Moyenne">@context.Moyenne</MudTd>
+            <MudTd DataLabel="Agent">@context.Agent</MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private List<EntreesDTO>? entrees;
+
+    protected override async Task OnInitializedAsync()
+    {
+        entrees = await Http.GetFromJsonAsync<List<EntreesDTO>>("api/entrees");
+    }
+}

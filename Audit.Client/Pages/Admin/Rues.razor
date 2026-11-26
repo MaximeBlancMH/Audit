@@ -1,0 +1,215 @@
+﻿@page "/admin/rues"
+@using Audit.Shared
+@inject HttpClient Http
+
+<PageTitle>Rues</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+    <MudText Typo="Typo.h4">Rues</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+               OnClick="OuvrirModal">
+        Ajouter une rue
+    </MudButton>
+</MudStack>
+
+@if (rues is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <MudTable Items="rues" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
+        <HeaderContent>
+            <MudTh>Nom</MudTh>
+            <MudTh Style="text-align: right">Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Nom">@context.Nom</MudTd>
+            <MudTd DataLabel="Actions" Style="text-align: right">
+                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Modifier"
+                               OnClick="() => OuvrirModification(context)" />
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error" aria-label="Supprimer"
+                               OnClick="() => OuvrirSuppression(context)" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+<MudDialog @bind-Visible="afficherModal" Options="optionsModal">
+    <TitleContent>
+        Ajouter une rue
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="formulaire">
+            <MudTextField T="string" Label="Nom" @bind-Value="nouvelleRue.Nom"
+                          Required="true" RequiredError="Saisissez un nom"
+                          MaxLength="255" Variant="Variant.Outlined" />
+        </MudForm>
+
+        @if (erreur is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreur</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="FermerModal">Annuler</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Enregistrer">Ajouter</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="afficherModification" Options="optionsModal">
+    <TitleContent>
+        Modifier une rue
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="formulaireModification">
+            <MudTextField T="string" Label="Nom" @bind-Value="elementModifie.Nom"
+                          Required="true" RequiredError="Saisissez un nom"
+                          MaxLength="255" Variant="Variant.Outlined" />
+        </MudForm>
+
+        @if (erreurModification is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreurModification</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => afficherModification = false">Annuler</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="EnregistrerModification">Enregistrer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="afficherSuppression" Options="optionsModal">
+    <TitleContent>
+        Supprimer une rue
+    </TitleContent>
+    <DialogContent>
+        <MudText>Voulez-vous vraiment supprimer « @elementASupprimer?.Nom » ?</MudText>
+
+        @if (erreurSuppression is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreurSuppression</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => afficherSuppression = false">Annuler</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="ConfirmerSuppression">Supprimer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<RueDTO>? rues;
+
+    private bool afficherModal;
+    private DialogOptions optionsModal = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+    private MudForm formulaire = null!;
+    private RueDTO nouvelleRue = new RueDTO();
+    private string? erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerRues();
+    }
+
+    private async Task ChargerRues()
+    {
+        rues = await Http.GetFromJsonAsync<List<RueDTO>>("api/rues/all");
+    }
+
+    private void OuvrirModal()
+    {
+        nouvelleRue = new RueDTO();
+        erreur = null;
+        afficherModal = true;
+    }
+
+    private void FermerModal()
+    {
+        afficherModal = false;
+    }
+
+    private async Task Enregistrer()
+    {
+        await formulaire.ValidateAsync();
+        if (!formulaire.IsValid)
+            return;
+
+        erreur = null;
+        var reponse = await Http.PostAsJsonAsync("api/rues", nouvelleRue);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherModal = false;
+            await ChargerRues();
+        }
+        else
+        {
+            erreur = "L'enregistrement a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+
+    // ---------- Modification ----------
+    private bool afficherModification;
+    private MudForm formulaireModification = null!;
+    private RueDTO elementModifie = new RueDTO();
+    private string? erreurModification;
+
+    private void OuvrirModification(RueDTO element)
+    {
+        // On travaille sur une copie : le tableau ne change pas tant qu'on n'a pas enregistré
+        elementModifie = new RueDTO { Id = element.Id, Nom = element.Nom };
+        erreurModification = null;
+        afficherModification = true;
+    }
+
+    private async Task EnregistrerModification()
+    {
+        await formulaireModification.ValidateAsync();
+        if (!formulaireModification.IsValid)
+            return;
+
+        erreurModification = null;
+        var reponse = await Http.PutAsJsonAsync("api/rues/" + elementModifie.Id, elementModifie);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherModification = false;
+            await ChargerRues();
+        }
+        else
+        {
+            erreurModification = "La modification a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+
+    // ---------- Suppression ----------
+    private bool afficherSuppression;
+    private RueDTO? elementASupprimer;
+    private string? erreurSuppression;
+
+    private void OuvrirSuppression(RueDTO element)
+    {
+        elementASupprimer = element;
+        erreurSuppression = null;
+        afficherSuppression = true;
+    }
+
+    private async Task ConfirmerSuppression()
+    {
+        if (elementASupprimer is null)
+            return;
+
+        erreurSuppression = null;
+        var reponse = await Http.DeleteAsync("api/rues/" + elementASupprimer.Id);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherSuppression = false;
+            await ChargerRues();
+        }
+        else
+        {
+            erreurSuppression = "La suppression a échoué (" + (int)reponse.StatusCode + ").";
+        }
+    }
+}

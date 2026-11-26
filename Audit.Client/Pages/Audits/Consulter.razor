@@ -1,0 +1,174 @@
+@page "/audits/{Id:guid}"
+@using Audit.Shared
+@using System.Globalization
+@inject HttpClient Http
+
+<PageTitle>Audit</PageTitle>
+
+<div class="entete-page">
+    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="">
+        Retour à l'accueil
+    </MudButton>
+</div>
+
+@if (erreur is not null)
+{
+    <MudAlert Severity="Severity.Error">@erreur</MudAlert>
+}
+else if (audit is null || parties is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <MudText Typo="Typo.h4" Class="mb-1">Audit du @audit.Date.ToString("dd/MM/yyyy")</MudText>
+    <MudText Typo="Typo.subtitle1" Class="mb-4 sous-titre">@NomEntree</MudText>
+
+    @* ---------- 1. Informations générales ---------- *@
+    <div class="bloc">
+        <div class="titre-bloc">Informations générales</div>
+        <div class="infos">
+            <div class="info">
+                <span class="libelle">Entrée</span>
+                <span class="valeur">@NomEntree</span>
+            </div>
+            <div class="info">
+                <span class="libelle">Date</span>
+                <span class="valeur">@audit.Date.ToString("dd/MM/yyyy")</span>
+            </div>
+            <div class="info">
+                <span class="libelle">Personne observée</span>
+                <span class="valeur">@NomUtilisateur(audit.IdObserve)</span>
+            </div>
+            <div class="info">
+                <span class="libelle">Signé</span>
+                <span class="valeur">@(audit.EstSigne ? "Oui" : "Non")</span>
+            </div>
+        </div>
+    </div>
+
+    @* ---------- 2. Grille : les notes, non modifiables ---------- *@
+    @foreach (var partie in parties)
+    {
+        <div class="bloc partie">
+            <div class="titre-bloc">
+                <span class="numero-partie">@partie.Ordre</span>
+                <span class="nom-partie">@partie.Nom</span>
+                <span class="pourcentage">@AfficherPourcentage(partie.SousParties.Select(sp => NoteDe(sp.Id)))</span>
+            </div>
+
+            @foreach (var sp in partie.SousParties)
+            {
+                int? note = NoteDe(sp.Id);
+                <div class="ligne-note">
+                    <span class="nom-sous-partie">
+                        <span class="numero-sous-partie">@partie.Ordre.@sp.Ordre</span>
+                        @sp.Nom
+                    </span>
+                    <span class="note-lue @(note is null ? "non-notee" : "note-" + note)">
+                        @(note is null ? "Non notée" : note.ToString())
+                    </span>
+                </div>
+            }
+        </div>
+    }
+
+    @* ---------- 3. Remarques ---------- *@
+    <div class="bloc">
+        <div class="titre-bloc">Remarques</div>
+        <div class="infos">
+            <div class="info">
+                <span class="libelle">Vitres</span>
+                <span class="valeur">@Texte(audit.Vitres)</span>
+            </div>
+            <div class="info">
+                <span class="libelle">Infos</span>
+                <span class="valeur">@Texte(audit.Infos)</span>
+            </div>
+            <div class="info info-large">
+                <span class="libelle">Commentaires</span>
+                <span class="valeur commentaires">@Texte(audit.Commentaires)</span>
+            </div>
+        </div>
+    </div>
+
+    @* ---------- Barre du bas : total ---------- *@
+    <div class="barre-bas">
+        <span class="pourcentage-total">Total : @AfficherPourcentage(audit.Notes.Select(n => n.Note))</span>
+        <span class="avancement">@audit.Notes.Count(n => n.Note != null) sous-parties notées</span>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private const int NoteMax = 2;
+
+    private AuditDTO? audit;
+    private List<PartieDTO>? parties;
+    private List<EntreesDTO> entrees = new List<EntreesDTO>();
+    private List<UtilisateurDTO> utilisateurs = new List<UtilisateurDTO>();
+    private string? erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var reponse = await Http.GetAsync("api/audits/" + Id);
+        if (!reponse.IsSuccessStatusCode)
+        {
+            erreur = "Impossible de charger l'audit (" + (int)reponse.StatusCode + ").";
+            return;
+        }
+        audit = await reponse.Content.ReadFromJsonAsync<AuditDTO>();
+
+        entrees = await Http.GetFromJsonAsync<List<EntreesDTO>>("api/entrees/all") ?? new List<EntreesDTO>();
+        utilisateurs = await Http.GetFromJsonAsync<List<UtilisateurDTO>>("api/utilisateurs/all") ?? new List<UtilisateurDTO>();
+
+        // On affiche les parties et sous-parties actives, plus celles qui ont une note dans cet audit
+        // (une sous-partie désactivée depuis doit rester visible dans un ancien audit)
+        var notees = audit!.Notes.Where(n => n.Note != null).Select(n => n.IdSousPartie).ToHashSet();
+        var toutesParties = await Http.GetFromJsonAsync<List<PartieDTO>>("api/parties/all") ?? new List<PartieDTO>();
+        foreach (var p in toutesParties)
+            p.SousParties = p.SousParties.Where(sp => sp.Actif || notees.Contains(sp.Id)).OrderBy(sp => sp.Ordre).ToList();
+        parties = toutesParties
+            .Where(p => p.SousParties.Count > 0 && (p.Actif || p.SousParties.Any(sp => notees.Contains(sp.Id))))
+            .OrderBy(p => p.Ordre)
+            .ToList();
+    }
+
+    private int? NoteDe(Guid idSousPartie)
+    {
+        return audit!.Notes.FirstOrDefault(n => n.IdSousPartie == idSousPartie)?.Note;
+    }
+
+    private string NomEntree
+    {
+        get
+        {
+            var e = entrees.FirstOrDefault(x => x.Id == audit!.IdEntree);
+            return e is null ? "" : e.Numero + " " + e.Rue + " (" + e.Quartier + ")";
+        }
+    }
+
+    private string NomUtilisateur(Guid id)
+    {
+        var u = utilisateurs.FirstOrDefault(x => x.Id == id);
+        return u is null ? "–" : u.Prenom + " " + u.Nom;
+    }
+
+    private static string Texte(string? valeur)
+    {
+        return string.IsNullOrWhiteSpace(valeur) ? "–" : valeur;
+    }
+
+    // Même calcul que sur la page de saisie : sur ce qui est noté seulement, arrondi au dixième
+    private string AfficherPourcentage(IEnumerable<int?> listeNotes)
+    {
+        var notees = listeNotes.Where(n => n != null).Select(n => n!.Value).ToList();
+        if (notees.Count == 0)
+            return "–";
+
+        double pourcentage = notees.Sum() * 100.0 / (notees.Count * NoteMax);
+        return pourcentage.ToString("0.0", new CultureInfo("fr-FR")) + " %";
+    }
+}

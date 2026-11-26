@@ -1,0 +1,18 @@
+﻿<MudNavMenu>
+    <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Accueil</MudNavLink>
+    <MudNavLink Href="audits/nouveau" Icon="@Icons.Material.Filled.AddTask">Saisir un audit</MudNavLink>
+    <MudNavLink Href="entrees" Icon="@Icons.Material.Filled.Apartment">Entrées</MudNavLink>
+
+    <MudNavGroup Title="Tableaux" Icon="@Icons.Material.Filled.TableChart" Expanded="true">
+        <MudNavLink Href="entrees">Par entrée</MudNavLink>
+        <MudNavLink Href="tableaux/cdq">Par CDQ</MudNavLink>
+    </MudNavGroup>
+
+    <MudNavGroup Title="Administration" Icon="@Icons.Material.Filled.Settings">
+        <MudNavLink Href="admin/entrees">Entrées</MudNavLink>
+        <MudNavLink Href="admin/quartiers">Quartiers</MudNavLink>
+        <MudNavLink Href="admin/rues">Rues</MudNavLink>
+        <MudNavLink Href="admin/grille">Grille d'audit</MudNavLink>
+        <MudNavLink Href="admin/utilisateurs">Utilisateurs</MudNavLink>
+    </MudNavGroup>
+</MudNavMenu>

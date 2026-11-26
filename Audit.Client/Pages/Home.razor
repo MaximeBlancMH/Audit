@@ -1,0 +1,206 @@
+﻿@page "/"
+@using Audit.Shared
+@using System.Globalization
+@inject HttpClient Http
+
+<PageTitle>Accueil</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Audits @DateTime.Now.Year</MudText>
+
+@if (entrees is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    @* ---------- Filtres ---------- *@
+    <div class="filtres">
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="6" lg="3">
+                <MudTextField T="string" @bind-Value="recherche" Label="Rechercher"
+                              Placeholder="Numéro, rue, quartier…" Immediate="true" Clearable="true"
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12" sm="6" lg="2">
+                <MudSelect T="string" Value="filtreQuartier" ValueChanged="ChangerQuartier" Label="Quartier"
+                           Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    @foreach (var q in Quartiers)
+                    {
+                        <MudSelectItem Value="q">@q</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6" lg="3">
+                <MudSelect T="string" @bind-Value="filtreRue" Label="Rue"
+                           Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    @foreach (var r in Rues)
+                    {
+                        <MudSelectItem Value="r">@r</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6" lg="2">
+                <MudSelect T="string" @bind-Value="filtreCdq" Label="Agent"
+                           Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    @foreach (var c in Cdqs)
+                    {
+                        <MudSelectItem Value="c">@c</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+
+        <div class="resultat-filtres">
+            <span>@EntreesFiltrees.Count() entrée(s) sur @entrees.Count</span>
+            @if (FiltreActif)
+            {
+                <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.FilterAltOff"
+                           OnClick="EffacerFiltres">
+                    Effacer les filtres
+                </MudButton>
+            }
+        </div>
+    </div>
+
+    <div class="tableau-accueil">
+        <MudTable Items="EntreesFiltrees" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
+            <HeaderContent>
+                <MudTh>Quartier</MudTh>
+                <MudTh>Rue</MudTh>
+                <MudTh>Numéro</MudTh>
+                <MudTh Style="text-align: center">1er audit</MudTh>
+                <MudTh Style="text-align: center">2e audit</MudTh>
+                <MudTh Style="text-align: center">3e audit</MudTh>
+                <MudTh Style="text-align: center">4e audit</MudTh>
+                <MudTh Style="text-align: center">Moyenne</MudTh>
+                <MudTh>Agent</MudTh>
+                <MudTh Style="text-align: right">Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Quartier"><span class="quartier">@context.Quartier</span></MudTd>
+                <MudTd DataLabel="Rue">@context.Rue</MudTd>
+                <MudTd DataLabel="Numéro"><strong>@context.Numero</strong></MudTd>
+                <MudTd DataLabel="1er audit" Style="text-align: center">@BadgeNote(context.Premier_Audit, context.IdPremierAudit)</MudTd>
+                <MudTd DataLabel="2e audit" Style="text-align: center">@BadgeNote(context.Deuxieme_Audit, context.IdDeuxiemeAudit)</MudTd>
+                <MudTd DataLabel="3e audit" Style="text-align: center">@BadgeNote(context.Troisieme_Audit, context.IdTroisiemeAudit)</MudTd>
+                <MudTd DataLabel="4e audit" Style="text-align: center">@BadgeNote(context.Quatrieme_Audit, context.IdQuatriemeAudit)</MudTd>
+                <MudTd DataLabel="Moyenne" Style="text-align: center">
+                    <span class="note note-@Niveau(context.Moyenne) note-moyenne">@Pourcentage(context.Moyenne)</span>
+                </MudTd>
+                <MudTd DataLabel="Agent">@context.Agent</MudTd>
+                <MudTd DataLabel="Actions" Style="text-align: right">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                               StartIcon="@Icons.Material.Filled.AddTask"
+                               Href="@LienNouvelAudit(context)">
+                        Nouvel audit
+                    </MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    </div>
+}
+
+@code {
+    private List<EntreesDTO>? entrees;
+    // Lien vers la saisie, avec l'entrée et l'agent déjà renseignés
+    // (la page de saisie trouve elle-même la prochaine campagne de l'entrée)
+    private string LienNouvelAudit(EntreesDTO e)
+    {
+        string lien = "audits/nouveau?entree=" + e.Id;
+        if (e.IdCdq is not null)
+            lien += "&agent=" + e.IdCdq;
+        return lien;
+    }
+
+    // Note maximale des valeurs renvoyées par le serveur (2 aujourd'hui ; 100 si tu passes en pourcentage)
+    private const double NoteMax = 2;
+
+    // ---------- Filtres ----------
+    private string? recherche;
+    private string? filtreQuartier;
+    private string? filtreRue;
+    private string? filtreCdq;
+
+    // Listes des choix, construites à partir des entrées chargées
+    private IEnumerable<string> Quartiers => Distincts(entrees!.Select(e => e.Quartier));
+
+    // Les rues ne proposent que celles du quartier choisi
+    private IEnumerable<string> Rues => Distincts(entrees!
+        .Where(e => filtreQuartier is null || e.Quartier == filtreQuartier)
+        .Select(e => e.Rue));
+
+    private IEnumerable<string> Cdqs => Distincts(entrees!.Select(e => e.Agent));
+
+    private static IEnumerable<string> Distincts(IEnumerable<string?> valeurs)
+    {
+        return valeurs.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!).Distinct().OrderBy(v => v);
+    }
+
+    private IEnumerable<EntreesDTO> EntreesFiltrees => entrees!.Where(e =>
+        (filtreQuartier is null || e.Quartier == filtreQuartier) &&
+        (filtreRue is null || e.Rue == filtreRue) &&
+        (filtreCdq is null || e.Agent == filtreCdq) &&
+        (string.IsNullOrWhiteSpace(recherche) ||
+            (e.Numero + " " + e.Rue + " " + e.Quartier + " " + e.Agent).Contains(recherche, StringComparison.OrdinalIgnoreCase)));
+
+    private bool FiltreActif =>
+        !string.IsNullOrWhiteSpace(recherche) || filtreQuartier is not null || filtreRue is not null
+        || filtreCdq is not null;
+
+    // Quand on change de quartier, la rue choisie n'est peut-être plus dans la liste : on l'enlève
+    private void ChangerQuartier(string? quartier)
+    {
+        filtreQuartier = quartier;
+        if (filtreRue is not null && !Rues.Contains(filtreRue))
+            filtreRue = null;
+    }
+
+    private void EffacerFiltres()
+    {
+        recherche = null;
+        filtreQuartier = null;
+        filtreRue = null;
+        filtreCdq = null;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        entrees = await Http.GetFromJsonAsync<List<EntreesDTO>>("api/entrees");    }
+
+    // Note arrondie au dixième, avec une virgule
+    private string Note(double valeur)
+    {
+        return valeur.ToString("0.0", new CultureInfo("fr-FR"));
+    }
+
+    // Couleur selon la note : bon (75 % et plus), moyen (50 % et plus), faible (en dessous)
+    private string Niveau(double valeur)
+    {
+        double ratio = valeur / NoteMax;
+        if (ratio >= 0.75)
+            return "bon";
+        if (ratio >= 0.5)
+            return "moyen";
+        return "faible";
+    }
+
+    // Note du serveur (0 à NoteMax) affichée en pourcentage
+    private string Pourcentage(double valeur)
+    {
+        return Note(valeur / NoteMax * 100) + " %";
+    }
+
+    // Pastille d'un audit : cliquable (ouvre l'audit en lecture seule) si l'audit existe
+    private RenderFragment BadgeNote(double valeur, Guid? idAudit) => __builder =>
+    {
+        if (idAudit is null)
+        {
+            <span class="note note-vide">–</span>
+        }
+        else
+        {
+            <a class="note note-@Niveau(valeur) note-lien" href="@("audits/" + idAudit)" title="Voir l'audit">@Pourcentage(valeur)</a>
+        }
+    };
+}

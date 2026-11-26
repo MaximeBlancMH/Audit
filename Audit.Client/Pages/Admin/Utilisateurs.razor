@@ -1,0 +1,227 @@
+@page "/admin/utilisateurs"
+@using Audit.Shared
+@using System.ComponentModel.DataAnnotations
+@inject HttpClient Http
+
+<PageTitle>Utilisateurs</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+    <MudText Typo="Typo.h4">Utilisateurs</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+               OnClick="OuvrirAjout">
+        Ajouter un utilisateur
+    </MudButton>
+</MudStack>
+
+@if (utilisateurs is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <MudTable Items="utilisateurs" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
+        <HeaderContent>
+            <MudTh>Nom</MudTh>
+            <MudTh>Prénom</MudTh>
+            <MudTh>Email</MudTh>
+            <MudTh>Rôle</MudTh>
+            <MudTh>Actif</MudTh>
+            <MudTh Style="text-align: right">Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Nom">@context.Nom</MudTd>
+            <MudTd DataLabel="Prénom">@context.Prenom</MudTd>
+            <MudTd DataLabel="Email">@context.Email</MudTd>
+            <MudTd DataLabel="Rôle">@NomRole(context.Role)</MudTd>
+            <MudTd DataLabel="Actif">@(context.Actif ? "Oui" : "Non")</MudTd>
+            <MudTd DataLabel="Actions" Style="text-align: right">
+                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Modifier"
+                               OnClick="() => OuvrirModification(context)" />
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error" aria-label="Supprimer"
+                               OnClick="() => OuvrirSuppression(context)" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@* ---------- Modal ajout / modification (la même pour les deux) ---------- *@
+<MudDialog @bind-Visible="afficherModal" Options="optionsModal">
+    <TitleContent>
+        @(utilisateurEdite.Id == Guid.Empty ? "Ajouter un utilisateur" : "Modifier un utilisateur")
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="formulaire">
+            <MudTextField T="string" Label="Nom" @bind-Value="utilisateurEdite.Nom"
+                          Required="true" RequiredError="Saisissez un nom"
+                          MaxLength="255" Variant="Variant.Outlined" Class="mb-3" />
+
+            <MudTextField T="string" Label="Prénom" @bind-Value="utilisateurEdite.Prenom"
+                          MaxLength="255" Variant="Variant.Outlined" Class="mb-3" />
+
+            <MudTextField T="string" Label="Email" @bind-Value="utilisateurEdite.Email"
+                          InputType="InputType.Email" Validation="@(new EmailAddressAttribute { ErrorMessage = "Email invalide" })"
+                          MaxLength="255" Variant="Variant.Outlined" Class="mb-3" />
+
+            <MudSelect T="string" Label="Rôle" @bind-Value="utilisateurEdite.Role"
+                       Variant="Variant.Outlined" Class="mb-3" ToStringFunc="NomRole">
+                @foreach (var role in Roles.Tous)
+                {
+                    <MudSelectItem Value="role">@NomRole(role)</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudSwitch T="bool" @bind-Value="utilisateurEdite.Actif" Label="Actif" Color="Color.Primary" />
+        </MudForm>
+
+        @if (erreur is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreur</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => afficherModal = false">Annuler</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Enregistrer">
+            @(utilisateurEdite.Id == Guid.Empty ? "Ajouter" : "Enregistrer")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@* ---------- Modal suppression ---------- *@
+<MudDialog @bind-Visible="afficherSuppression" Options="optionsModal">
+    <TitleContent>
+        Supprimer un utilisateur
+    </TitleContent>
+    <DialogContent>
+        <MudText>Voulez-vous vraiment supprimer « @utilisateurASupprimer?.Prenom @utilisateurASupprimer?.Nom » ?</MudText>
+
+        @if (erreurSuppression is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@erreurSuppression</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => afficherSuppression = false">Annuler</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="ConfirmerSuppression">Supprimer</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<UtilisateurDTO>? utilisateurs;
+    private DialogOptions optionsModal = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerUtilisateurs();
+    }
+
+    private async Task ChargerUtilisateurs()
+    {
+        utilisateurs = await Http.GetFromJsonAsync<List<UtilisateurDTO>>("api/utilisateurs/all");
+    }
+
+    // Libellé affiché pour chaque rôle
+    private string NomRole(string? role)
+    {
+        return role switch
+        {
+            Roles.Admin => "Administrateur",
+            Roles.Menage => "Ménage",
+            Roles.Prestation => "Prestation",
+            Roles.Cdq => "CDQ",
+            _ => ""
+        };
+    }
+
+    // ---------- Ajout et modification ----------
+    private bool afficherModal;
+    private MudForm formulaire = null!;
+    private UtilisateurDTO utilisateurEdite = new UtilisateurDTO();
+    private string? erreur;
+
+    private void OuvrirAjout()
+    {
+        utilisateurEdite = new UtilisateurDTO();
+        erreur = null;
+        afficherModal = true;
+    }
+
+    private void OuvrirModification(UtilisateurDTO utilisateur)
+    {
+        // On travaille sur une copie : le tableau ne change pas tant qu'on n'a pas enregistré
+        utilisateurEdite = new UtilisateurDTO
+        {
+            Id = utilisateur.Id,
+            Nom = utilisateur.Nom,
+            Prenom = utilisateur.Prenom,
+            Email = utilisateur.Email,
+            Role = utilisateur.Role,
+            Actif = utilisateur.Actif
+        };
+        erreur = null;
+        afficherModal = true;
+    }
+
+    private async Task Enregistrer()
+    {
+        await formulaire.ValidateAsync();
+        if (!formulaire.IsValid)
+            return;
+
+        erreur = null;
+        HttpResponseMessage reponse;
+        if (utilisateurEdite.Id == Guid.Empty)
+            reponse = await Http.PostAsJsonAsync("api/utilisateurs", utilisateurEdite);
+        else
+            reponse = await Http.PutAsJsonAsync("api/utilisateurs/" + utilisateurEdite.Id, utilisateurEdite);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherModal = false;
+            await ChargerUtilisateurs();
+        }
+        else
+        {
+            erreur = await MessageErreur(reponse, "L'enregistrement a échoué");
+        }
+    }
+
+    // ---------- Suppression ----------
+    private bool afficherSuppression;
+    private UtilisateurDTO? utilisateurASupprimer;
+    private string? erreurSuppression;
+
+    private void OuvrirSuppression(UtilisateurDTO utilisateur)
+    {
+        utilisateurASupprimer = utilisateur;
+        erreurSuppression = null;
+        afficherSuppression = true;
+    }
+
+    private async Task ConfirmerSuppression()
+    {
+        if (utilisateurASupprimer is null)
+            return;
+
+        erreurSuppression = null;
+        var reponse = await Http.DeleteAsync("api/utilisateurs/" + utilisateurASupprimer.Id);
+
+        if (reponse.IsSuccessStatusCode)
+        {
+            afficherSuppression = false;
+            await ChargerUtilisateurs();
+        }
+        else
+        {
+            erreurSuppression = await MessageErreur(reponse, "La suppression a échoué");
+        }
+    }
+
+    // Message renvoyé par le serveur (BadRequest), sinon message générique
+    private async Task<string> MessageErreur(HttpResponseMessage reponse, string messageGenerique)
+    {
+        string message = await reponse.Content.ReadAsStringAsync();
+        if ((int)reponse.StatusCode == 400 && message != "")
+            return message;
+        return messageGenerique + " (" + (int)reponse.StatusCode + ").";
+    }
+}
