@@ -71,11 +71,9 @@ namespace Audit.Server.Controllers
             }
             catch (DbUpdateException e) when (e.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
             {
-                // Index unique entrée + campagne : audit déjà enregistré (ex. renvoyé après une coupure réseau)
                 return Conflict("Un audit est déjà enregistré pour cette entrée et cette campagne.");
             }
 
-            // Compte rendu par mail à l'agent observé (l'audit reste enregistré même si l'envoi échoue)
             if (audit.EnvoyerMail)
             {
                 try

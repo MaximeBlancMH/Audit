@@ -61,7 +61,6 @@ namespace Audit.Server.Controllers
             if (moi?.Role == Roles.Agent)
                 entrees = entrees.Where(e => e.IdCdq == moi.Id).ToList();
 
-            // Une seule requête pour tous les audits de l'année, regroupés par entrée
             var auditsParEntree = (await _entreeService.GetMoyennesAudits(anneeChoisie))
                 .ToLookup(a => a.IdEntree);
 
@@ -121,7 +120,7 @@ namespace Audit.Server.Controllers
         [HttpPost]
         public async Task createEntree(CreateEntreeDTO dto)
         {
-            dto.Actif = true; // une nouvelle entrée est toujours active
+            dto.Actif = true;
             await _entreeService.CreateEntree(dto);
         }
 

@@ -29,7 +29,6 @@ namespace Audit.Server.Services
             }
             catch (DbUpdateException)
             {
-                // Deux requêtes en même temps : l'autre a déjà créé les campagnes (index unique annee + numero)
                 foreach (var c in campagnes)
                     _context.Entry(c).State = EntityState.Detached;
             }

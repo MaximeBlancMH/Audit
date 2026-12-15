@@ -110,7 +110,7 @@ namespace Audit.Server.Services
 
         public async Task<List<Partie>> getPartiesBetween(int low, int high)
         {
-            if (low > high) // low == high : une seule partie à décaler (déplacement d'une place)
+            if (low > high)
                 return null;
             var partiesEntities = await _context.Parties
                 .Where(p => p.Ordre >= low && p.Ordre <= high)

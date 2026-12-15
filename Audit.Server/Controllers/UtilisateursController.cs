@@ -60,8 +60,6 @@ namespace Audit.Server.Controllers
             if (refus is not null)
                 return refus;
 
-            // ... la suite ne change pas (EstUtilise, suppression)
-
             if (await _utilisateurSrv.EstUtilise(id))
                 return BadRequest("Impossible de supprimer cet utilisateur : il est lié à des audits ou à des entrées. Vous pouvez le désactiver.");
 

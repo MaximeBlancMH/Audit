@@ -36,8 +36,6 @@ namespace Audit.Server.Services
                 .ToListAsync();
         }
 
-        // Moyenne (0 à 2) de chaque audit de l'année, en une seule requête pour toutes les entrées.
-        // Les audits sans aucune note sont ignorés (même règle que la page Agents).
         public async Task<List<(Guid IdEntree, int Numero, Guid IdAudit, double Moyenne)>> GetMoyennesAudits(int annee)
         {
             var audits = await _context.AuditEntrees
@@ -72,7 +70,6 @@ namespace Audit.Server.Services
             await _context.SaveChangesAsync();
         }
 
-        // Renvoie false si l'entrée n'existe pas
         public async Task<bool> UpdateEntree(Guid id, EntreesDTO dto)
         {
             var entree = await _context.Entrees.FindAsync(id);

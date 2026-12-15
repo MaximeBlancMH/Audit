@@ -85,7 +85,6 @@ namespace Audit.Server.Services
             await _context.SaveChangesAsync();
         }
 
-        // Renvoie false si l'utilisateur n'existe pas
         public async Task<bool> editUtilisateur(UtilisateurDTO user)
         {
             var utilisateur = await _context.Utilisateurs.FindAsync(user.Id);
@@ -105,7 +104,6 @@ namespace Audit.Server.Services
             return await _context.Utilisateurs.FindAsync(id);
         }
 
-        // Utilisé dans un audit (auditeur ou agent observé) ou attribué à une entrée
         public async Task<bool> EstUtilise(Guid id)
         {
             return await _context.AuditEntrees.AnyAsync(a => a.IdAuditeur == id || a.IdCdq == id)

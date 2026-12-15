@@ -6,7 +6,6 @@ using Microsoft.Identity.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddScoped<AuditEntreeSrv>();
 builder.Services.AddScoped<CampagneSrv>();
 builder.Services.AddScoped<EntreeSrv>();
@@ -18,7 +17,6 @@ builder.Services.AddScoped<SousPartieSrv>();
 builder.Services.AddScoped<UtilisateurSrv>();
 
 builder.Services.AddControllers(options => options.Filters.Add<Audit.Server.RefuserAgentsFiltre>());
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
 builder.Services.AddDbContext<AuditDbContext>(options =>
