@@ -1,4 +1,8 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject HorsLigne HorsLigne
+@inject UtilisateurConnecte Utilisateur
 
 <MudThemeProvider Theme="theme" />
 <MudPopoverProvider />
@@ -16,7 +20,18 @@
             <img src="logo-bandeau.png" alt="Mâcon Habitat" />
         </a>
         <MudSpacer />
-        @* Plus tard : nom de l'utilisateur connecté, indicateur hors ligne *@
+        @* Utilisateur connecté + déconnexion *@
+        <AuthorizeView>
+            <Authorized>
+                <span class="nom-utilisateur">@context.User.Identity?.Name</span>
+                <MudTooltip Text="Se déconnecter">
+                    <MudIconButton Icon="@Icons.Material.Filled.Logout"
+                                   Color="Color.Inherit"
+                                   OnClick="SeDeconnecter"
+                                   aria-label="Se déconnecter" />
+                </MudTooltip>
+            </Authorized>
+        </AuthorizeView>
     </MudAppBar>
 
     <MudDrawer @bind-Open="menuOuvert"
@@ -24,11 +39,12 @@
                Breakpoint="Breakpoint.Md"
                ClipMode="DrawerClipMode.Always"
                Elevation="0">
-        <NavMenu />
+        <NavMenu EstAgent="estAgent" />
     </MudDrawer>
 
     <MudMainContent>
         <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-8">
+            <FileAttente />
             @Body
         </MudContainer>
     </MudMainContent>
@@ -37,7 +53,61 @@
 @code {
     private bool menuOuvert = true;
 
+    // Envoi automatique des audits en attente : au démarrage puis toutes les 30 secondes
+    private readonly PeriodicTimer minuterie = new PeriodicTimer(TimeSpan.FromSeconds(30));
+
+    // Un agent n'a accès qu'à l'accueil : toute autre page le renvoie vers l'accueil
+    private bool estAgent;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _ = EnvoyerEnBoucle();
+        Navigation.LocationChanged += PageChangee;
+        await VerifierAcces();
+    }
+
+    private async void PageChangee(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        await VerifierAcces();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task VerifierAcces()
+    {
+        estAgent = await Utilisateur.EstAgent();
+        if (!estAgent)
+            return;
+
+        string page = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+        if (page != "" && !page.StartsWith("authentication/"))
+            Navigation.NavigateTo("", replace: true);
+    }
+
+    private async Task EnvoyerEnBoucle()
+    {
+        try
+        {
+            do
+            {
+                await HorsLigne.EnvoyerFile();
+            }
+            while (await minuterie.WaitForNextTickAsync());
+        }
+        catch
+        {
+            // L'envoi automatique ne doit jamais faire planter l'appli : on réessaiera au prochain démarrage
+        }
+    }
+
+    public void Dispose()
+    {
+        minuterie.Dispose();
+        Navigation.LocationChanged -= PageChangee;
+    }
+
     private void BasculerMenu() => menuOuvert = !menuOuvert;
+
+    private void SeDeconnecter() => Navigation.NavigateToLogout("authentication/logout");
 
     private readonly MudTheme theme = new()
     {

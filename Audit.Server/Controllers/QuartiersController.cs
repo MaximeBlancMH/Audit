@@ -22,13 +22,6 @@ namespace Audit.Server.Controllers
             return quartiers;
         }
 
-        [HttpGet("{id}")]
-        public async Task<QuartierDTO> Quartier(Guid id)
-        {
-            QuartierDTO quartier = new QuartierDTO();
-            return quartier;
-        }
-
         [HttpPost]
         public async Task<QuartierDTO> CreateQuartier(QuartierDTO quartierDTO)
         {
@@ -44,17 +37,17 @@ namespace Audit.Server.Controllers
         }
 
         [HttpDelete("{id}")]
-        public async Task DeleteQuartier(Guid id)
+        public async Task<IActionResult> DeleteQuartier(Guid id)
         {
             var quartier = await _quartierSrv.getQuartierById(id);
-            if (quartier != null)
-            {
-                if(quartier.Entrees.Count > 0)
-                {
-                    throw new Exception("Impossible de supprimer cette quartier car elle est associée à des entrées.");
-                }
-                _quartierSrv.deleteQuartier(quartier);
-            }
+            if (quartier == null)
+                return NotFound();
+
+            if (await _quartierSrv.estUtilise(id))
+                return BadRequest("Impossible de supprimer ce quartier : il est associé à des entrées.");
+
+            await _quartierSrv.deleteQuartier(quartier);
+            return Ok();
         }
     }
 }

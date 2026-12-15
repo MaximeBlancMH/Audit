@@ -1,0 +1,137 @@
+﻿/* Styles propres à la page Moyennes par agent (mêmes couleurs que l'accueil) */
+
+/* ---------- Recherche ---------- */
+.filtres {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    background: #FFFFFF;
+    border: 1px solid #E6EBF0;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+}
+
+.filtres ::deep .mud-input-control {
+    flex: 1 1 260px;
+    max-width: 420px;
+}
+
+.resultat {
+    color: #64748B;
+    font-size: 0.9rem;
+}
+
+/* ---------- Agent ---------- */
+.nom-agent {
+    font-weight: 600;
+    color: #1B2A35;
+}
+
+.sans-agent {
+    font-style: italic;
+    color: #64748B;
+}
+
+/* ---------- Pastilles de note ---------- */
+.note {
+    display: inline-block;
+    min-width: 56px;
+    padding: 3px 10px;
+    white-space: nowrap; /* le nombre et le % restent sur la même ligne */
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.note-bon {
+    background: #E3F4D2;
+    color: #3F7A0E;
+}
+
+.note-moyen {
+    background: #FFF0D1;
+    color: #9A5B00;
+}
+
+.note-faible {
+    background: #FDE2E1;
+    color: #B42318;
+}
+
+.note-vide {
+    background: #F1F5F9;
+    color: #94A3B8;
+}
+
+.note-moyenne {
+    min-width: 64px;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+/* Nombre d'entrées auditées sur le total, sous la pastille */
+.nb-audits {
+    display: block;
+    margin-top: 2px;
+    color: #94A3B8;
+    font-size: 0.75rem;
+}
+
+/* ---------- En-tête du tableau : bleu marine, comme l'accueil ---------- */
+.tableau-cdq ::deep .mud-table-head .mud-table-cell {
+    background-color: #2E5168;
+    color: #FFFFFF;
+    border-bottom: 3px solid #78BE21;
+}
+
+/* ---------- Ordinateur : lignes alternées et bien séparées ---------- */
+@media (min-width: 960px) {
+    .tableau-cdq ::deep .mud-table-body .mud-table-row:nth-child(even) {
+        background-color: #F4F7FA;
+    }
+
+    .tableau-cdq ::deep .mud-table-body .mud-table-cell {
+        border-bottom: 1px solid #DDE4EA;
+        padding-top: 10px;
+        padding-bottom: 10px;
+    }
+
+    .tableau-cdq ::deep .mud-table-body .mud-table-row:hover {
+        background-color: #EEF7E3;
+    }
+}
+
+/* ---------- Téléphone et tablette : sur les cartes, le nombre d'audits reste à côté de la pastille ---------- */
+@media (max-width: 959.98px) {
+    .nb-audits {
+        display: inline-block;
+        margin: 0 0 0 8px;
+    }
+}
+
+/* ---------- Titre + choix de l'année sur la même ligne ---------- */
+.entete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 16px;
+}
+
+/* Écrans moyens ou étroits : pastilles plus compactes pour tenir sur une ligne */
+@media (max-width: 1280px) {
+    .note {
+        min-width: 0;
+        padding: 2px 6px;
+        font-size: 0.78rem;
+    }
+
+    .note-moyenne {
+        min-width: 0;
+        font-size: 0.85rem;
+    }
+}

@@ -26,13 +26,6 @@ namespace Audit.Server.Controllers
             return parties;
         }
 
-        [HttpGet("{id}")]
-        public async Task<PartieDTO> Partie(Guid id)
-        {
-            PartieDTO partie = new PartieDTO();
-            return partie;
-        }
-
         [HttpPost]
         public async Task<PartieDTO> CreatePartie(PartieDTO partieDTO)
         {

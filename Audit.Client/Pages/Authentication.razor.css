@@ -1,0 +1,56 @@
+/* Panneau affiché après la déconnexion, centré dans la page */
+.panneau-conteneur {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 60vh;
+    padding: 16px 0;
+}
+
+.panneau {
+    width: 100%;
+    max-width: 420px;
+    padding: 32px 28px;
+    background: #FFFFFF;
+    border: 1px solid #E6EBF0;
+    border-top: 4px solid #78BE21;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(15, 30, 45, 0.08);
+    text-align: center;
+}
+
+.logo {
+    width: 88px;
+    height: 88px;
+    border-radius: 16px;
+    margin-bottom: 20px;
+}
+
+.titre {
+    margin: 0 0 8px;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #1B2A35;
+}
+
+.texte {
+    margin: 0 0 24px;
+    color: #64748B;
+    line-height: 1.5;
+}
+
+/* Variante erreur : bordure supérieure rouge */
+.panneau-erreur {
+    border-top-color: #D32F2F;
+}
+
+/* Message technique renvoyé par Microsoft */
+.detail-erreur {
+    margin: -12px 0 24px;
+    padding: 8px 12px;
+    background: #FDECEA;
+    border-radius: 8px;
+    color: #B71C1C;
+    font-size: 0.85rem;
+    word-break: break-word;
+}

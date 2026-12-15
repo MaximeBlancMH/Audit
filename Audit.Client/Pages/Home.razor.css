@@ -1,10 +1,11 @@
-/* Styles propres à la page d'accueil */
+﻿/* Styles propres à la page d'accueil */
 
 /* ---------- Pastilles de note : vert / orange / rouge ---------- */
 .note {
     display: inline-block;
     min-width: 48px;
     padding: 3px 10px;
+    white-space: nowrap; /* le nombre et le % restent sur la même ligne */
     border-radius: 999px;
     font-size: 0.85rem;
     font-weight: 600;
@@ -112,5 +113,29 @@
     .tableau-accueil ::deep .mud-table-cell[data-label="Actions"] .mud-button-root {
         width: 100%;
         min-height: 40px;
+    }
+}
+
+/* ---------- Titre + choix de l'année sur la même ligne ---------- */
+.entete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 16px;
+}
+
+/* Écrans moyens ou étroits : pastilles plus compactes pour tenir sur une ligne */
+@media (max-width: 1280px) {
+    .note {
+        min-width: 0;
+        padding: 2px 6px;
+        font-size: 0.78rem;
+    }
+
+    .note-moyenne {
+        min-width: 0;
+        font-size: 0.85rem;
     }
 }

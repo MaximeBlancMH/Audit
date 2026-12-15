@@ -1,13 +1,19 @@
-@page "/audits/nouveau"
+﻿@page "/audits/nouveau"
 @using Audit.Shared
 @inject HttpClient Http
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject HorsLigne HorsLigne
 
 <PageTitle>Saisir un audit</PageTitle>
 
 <MudText Typo="Typo.h4" Class="mb-4">Saisir un audit</MudText>
 
-@if (entrees is null || utilisateurs is null || parties is null)
+@if (erreurChargement is not null)
+{
+    <MudAlert Severity="Severity.Error">@erreurChargement</MudAlert>
+}
+else if (entrees is null || utilisateurs is null || parties is null)
 {
     <MudProgressCircular Indeterminate="true" />
 }
@@ -33,10 +39,23 @@ else
                 @if (entreeChoisie is not null)
                 {
                     <MudItem xs="12">
-                        @if (campagne is not null)
+                        @* Information seulement (année en cours) : le serveur choisit la campagne selon la date de l'audit *@
+                        @if (dateAudit is not null && dateAudit.Value.Year != DateTime.Today.Year)
+                        {
+                            <MudAlert Severity="Severity.Info" Dense="true">
+                                Audit de @dateAudit.Value.Year : le numéro d'audit sera attribué à l'enregistrement.
+                            </MudAlert>
+                        }
+                        else if (campagne is not null)
                         {
                             <MudAlert Severity="Severity.Info" Dense="true">
                                 Audit n°@campagne.Numero de @campagne.Annee pour cette entrée
+                            </MudAlert>
+                        }
+                        else if (campagneHorsLigne)
+                        {
+                            <MudAlert Severity="Severity.Warning" Dense="true">
+                                Pas de connexion : le numéro d'audit sera attribué à l'envoi.
                             </MudAlert>
                         }
                         else if (erreurCampagne is not null)
@@ -46,7 +65,7 @@ else
                     </MudItem>
                 }
                 <MudItem xs="12" md="6">
-                    <MudSelect T="Guid" Label="Personne observée" @bind-Value="audit.IdObserve"
+                    <MudSelect T="Guid" Label="Agent observé" @bind-Value="audit.IdObserve"
                                ToStringFunc="NomUtilisateur" Variant="Variant.Outlined">
                         @foreach (var u in utilisateurs)
                         {
@@ -93,13 +112,31 @@ else
         @* ---------- 3. Remarques ---------- *@
         <div class="bloc">
             <div class="titre-bloc">Remarques</div>
-            <MudTextField T="string" Label="Vitres" @bind-Value="audit.Vitres"
-                          MaxLength="255" Variant="Variant.Outlined" Class="mb-3" />
-            <MudTextField T="string" Label="Infos" @bind-Value="audit.Infos"
-                          MaxLength="255" Variant="Variant.Outlined" Class="mb-3" />
+            <MudSelect T="string" Label="Prestation réalisée" @bind-Value="audit.Prestation"
+                       Clearable="true" Variant="Variant.Outlined" Class="mb-3">
+                @foreach (var p in Prestations.Tous)
+                {
+                    <MudSelectItem Value="p">@p</MudSelectItem>
+                }
+            </MudSelect>
+            <div class="ligne-oui-non">
+                <span>Vitres</span>
+                @BoutonsOuiNon(audit.Vitres, v => audit.Vitres = v)
+            </div>
+            <div class="ligne-oui-non mb-3">
+                <span>Informations</span>
+                @BoutonsOuiNon(audit.Infos, v => audit.Infos = v)
+            </div>
             <MudTextField T="string" Label="Commentaires" @bind-Value="audit.Commentaires"
                           Lines="4" MaxLength="1000" Counter="1000" Variant="Variant.Outlined" Class="mb-3" />
             <MudSwitch T="bool" @bind-Value="audit.EstSigne" Label="Audit signé" Color="Color.Primary" />
+            @* Envoi du compte rendu à l'agent : possible seulement s'il a une adresse mail *@
+            <MudCheckBox T="bool" @bind-Value="audit.EnvoyerMail" Disabled="!AgentAUnMail"
+                         Label="Envoyer le compte rendu par mail à l'agent" Color="Color.Primary" />
+            @if (audit.IdObserve != Guid.Empty && !AgentAUnMail)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Warning">Cet agent n'a pas d'adresse mail.</MudText>
+            }
         </div>
     </MudForm>
 
@@ -122,9 +159,9 @@ else
 }
 
 @code {
-    // Échelle des notes : à adapter à votre grille
-    private const int NoteMin = 0;
-    private const int NoteMax = 2;
+    // Échelle des notes : règle commune dans Audit.Shared/Notation.cs
+    private const int NoteMin = Notation.NoteMin;
+    private const int NoteMax = Notation.NoteMax;
 
     private List<EntreesDTO>? entrees;
     private List<UtilisateurDTO>? utilisateurs;
@@ -145,6 +182,10 @@ else
     // Campagne de l'audit : la prochaine de l'année pour l'entrée choisie (n°1, puis 2, 3, 4)
     private CampagneDTO? campagne;
     private string? erreurCampagne;
+    private bool campagneHorsLigne; // campagne pas demandée faute de réseau : demandée à l'envoi
+
+    // Pas de réseau et listes jamais gardées sur ce téléphone
+    private string? erreurChargement;
 
     // Note de chaque sous-partie (null = pas encore notée)
     private Dictionary<Guid, int?> notes = new Dictionary<Guid, int?>();
@@ -154,25 +195,46 @@ else
 
     private int NombreNotees => notes.Values.Count(n => n != null);
 
+    // Boutons Oui / Non ; toucher le choix déjà fait l'enlève (null = pas répondu)
+    private RenderFragment BoutonsOuiNon(bool? valeur, Action<bool?> changer) => __builder =>
+    {
+        <div class="boutons-note">
+            <button type="button" class="bouton-note bouton-oui-non @(valeur == true ? "choisi" : "")"
+                    @onclick="() => changer(valeur == true ? null : true)">Oui</button>
+            <button type="button" class="bouton-note bouton-oui-non @(valeur == false ? "choisi" : "")"
+                    @onclick="() => changer(valeur == false ? null : false)">Non</button>
+        </div>
+    };
+
+    // L'agent observé a-t-il une adresse mail ?
+    private bool AgentAUnMail => !string.IsNullOrWhiteSpace(
+        utilisateurs?.FirstOrDefault(u => u.Id == audit.IdObserve)?.Email);
+
     // Pourcentage sur ce qui est noté seulement : somme des notes / (nombre noté × note max)
     // Renvoie "–" tant que rien n'est noté
     private string AfficherPourcentage(IEnumerable<int?> listeNotes)
     {
-        var notees = listeNotes.Where(n => n != null).Select(n => n!.Value).ToList();
-        if (notees.Count == 0)
-            return "–";
-
-        double pourcentage = notees.Sum() * 100.0 / (notees.Count * NoteMax);
+        double? pourcentage = Notation.Pourcentage(listeNotes);
         // Arrondi au dixième, avec une virgule : 66,7 %
-        return pourcentage.ToString("0.0", new System.Globalization.CultureInfo("fr-FR")) + " %";
+        return pourcentage is null
+            ? "–"
+            : pourcentage.Value.ToString("0.0", new System.Globalization.CultureInfo("fr-FR")) + " %";
     }
 
     protected override async Task OnInitializedAsync()
     {
-        var toutesEntrees = await Http.GetFromJsonAsync<List<EntreesDTO>>("api/entrees/all") ?? new List<EntreesDTO>();
-        entrees = toutesEntrees.Where(e => e.Actif).ToList();
+        // Listes lues sur le serveur, ou sans réseau la dernière copie gardée sur le téléphone
+        var toutesEntrees = await HorsLigne.Charger<List<EntreesDTO>>("api/entrees/all");
+        var tousUtilisateurs = await HorsLigne.Charger<List<UtilisateurDTO>>("api/utilisateurs/all");
+        var toutesParties = await HorsLigne.Charger<List<PartieDTO>>("api/parties/all");
+        if (toutesEntrees is null || tousUtilisateurs is null || toutesParties is null)
+        {
+            erreurChargement = "Pas de connexion, et les listes n'ont encore jamais été chargées sur ce téléphone. "
+                             + "Ouvrez cette page une fois avec du réseau pour pouvoir saisir hors connexion.";
+            return;
+        }
 
-        var tousUtilisateurs = await Http.GetFromJsonAsync<List<UtilisateurDTO>>("api/utilisateurs/all") ?? new List<UtilisateurDTO>();
+        entrees = toutesEntrees.Where(e => e.Actif).ToList();
         utilisateurs = tousUtilisateurs.Where(u => u.Actif).OrderBy(u => u.Nom).ThenBy(u => u.Prenom).ToList();
 
         // Entrée venue de l'accueil : on la choisit (ce qui charge sa campagne et son agent)
@@ -184,7 +246,6 @@ else
             audit.IdObserve = IdAgentDepart.Value;
 
         // Seulement les parties et sous-parties actives, dans l'ordre
-        var toutesParties = await Http.GetFromJsonAsync<List<PartieDTO>>("api/parties/all") ?? new List<PartieDTO>();
         parties = toutesParties
             .Where(p => p.Actif)
             .OrderBy(p => p.Ordre)
@@ -238,7 +299,7 @@ else
         entreeChoisie = entree;
         campagne = null;
         erreurCampagne = null;
-        audit.IdCampagne = Guid.Empty;
+        campagneHorsLigne = false;
 
         if (entree is null)
             return;
@@ -247,11 +308,19 @@ else
         if (entree.IdCdq is not null && utilisateurs!.Any(u => u.Id == entree.IdCdq))
             audit.IdObserve = entree.IdCdq.Value;
 
-        var reponse = await Http.GetAsync("api/audits/campagne/" + entree.Id + "/suivante");
+        HttpResponseMessage reponse;
+        try
+        {
+            reponse = await Http.GetAsync("api/audits/campagne/" + entree.Id + "/suivante");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            campagneHorsLigne = true;
+            return;
+        }
         if (reponse.IsSuccessStatusCode)
         {
             campagne = await reponse.Content.ReadFromJsonAsync<CampagneDTO>();
-            audit.IdCampagne = campagne!.Id;
         }
         else
         {
@@ -269,16 +338,17 @@ else
         if (!formulaire.IsValid)
             return;
 
-        if (audit.IdCampagne == Guid.Empty)
-        {
-            erreur = erreurCampagne ?? "Aucune campagne trouvée pour cette entrée.";
-            return;
-        }
-
         // Required ne marche pas sur un Guid : on vérifie à la main
         if (audit.IdObserve == Guid.Empty)
         {
-            erreur = "Choisissez la personne observée.";
+            erreur = "Choisissez l'agent observé.";
+            return;
+        }
+
+        // Un audit sans aucune note n'a pas de score : on ne l'enregistre pas
+        if (notes.Values.All(n => n is null))
+        {
+            erreur = "Notez au moins une sous-partie.";
             return;
         }
 
@@ -286,32 +356,40 @@ else
         audit.Date = DateOnly.FromDateTime(dateAudit!.Value);
 
         // Champs texte vides : on envoie "" plutôt que null
-        audit.Infos ??= "";
-        audit.Vitres ??= "";
         audit.Commentaires ??= "";
+        // Case cochée puis agent changé pour un agent sans mail : on n'envoie pas
+        if (!AgentAUnMail)
+            audit.EnvoyerMail = false;
+
         audit.Notes = notes.Select(n => new NoteSousPartieDTO { IdSousPartie = n.Key, Note = n.Value }).ToList();
 
+        // L'audit est d'abord gardé dans la file du téléphone, puis envoyé :
+        // s'il n'y a pas de réseau, il partira tout seul dès que la connexion revient
+        audit.Id = Guid.NewGuid(); // identifiant local dans la file (le serveur crée le sien)
+        var element = new AuditEnAttente { Audit = audit, Libelle = NomEntree(entreeChoisie) };
+
         enregistrementEnCours = true;
-        var reponse = await Http.PostAsJsonAsync("api/audits", audit);
+        await HorsLigne.Ajouter(audit, element.Libelle);
+        var (resultat, message) = await HorsLigne.Envoyer(element);
         enregistrementEnCours = false;
 
-        if (reponse.IsSuccessStatusCode)
+        switch (resultat)
         {
-            Snackbar.Add("Audit enregistré.", Severity.Success);
+            case ResultatEnvoi.Envoye:
+                Snackbar.Add("Audit enregistré.", Severity.Success);
+                Navigation.NavigateTo("/");
+                break;
 
-            // On garde la personne observée et la date pour enchaîner sur l'entrée suivante
-            // (la campagne dépend de l'entrée : elle sera rechargée au choix de la prochaine entrée)
-            audit = new AuditDTO { IdObserve = audit.IdObserve };
-            entreeChoisie = null;
-            campagne = null;
-            ReinitialiserNotes();
-        }
-        else
-        {
-            string message = await reponse.Content.ReadAsStringAsync();
-            erreur = (int)reponse.StatusCode == 400 && message != ""
-                ? message
-                : "L'enregistrement a échoué (" + (int)reponse.StatusCode + ").";
+            case ResultatEnvoi.HorsLigne:
+                Snackbar.Add("Pas de connexion : l'audit est gardé sur le téléphone et sera envoyé automatiquement.", Severity.Warning);
+                Navigation.NavigateTo("/");
+                break;
+
+            case ResultatEnvoi.Refuse:
+                // Refusé par le serveur : on le retire de la file, le formulaire reste rempli pour corriger
+                await HorsLigne.Retirer(audit.Id);
+                erreur = message;
+                break;
         }
     }
 }

@@ -1,14 +1,26 @@
-@page "/audits/{Id:guid}"
+﻿@page "/audits/{Id:guid}"
 @using Audit.Shared
 @using System.Globalization
 @inject HttpClient Http
+@inject IDialogService Dialogues
+@inject ISnackbar Snackbar
 
 <PageTitle>Audit</PageTitle>
 
 <div class="entete-page">
-    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="">
+    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/">
         Retour à l'accueil
     </MudButton>
+    @* Renvoi du compte rendu : seulement pour l'auteur de l'audit et les administrateurs *@
+    @if (audit is not null && PeutRenvoyer)
+    {
+        <MudTooltip Text="@(AgentAUnMail ? "" : "L'agent observé n'a pas d'adresse mail")">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
+                       OnClick="RenvoyerAudit" Disabled="@(!AgentAUnMail || envoiEnCours)">
+                Renvoyer l'audit
+            </MudButton>
+        </MudTooltip>
+    }
 </div>
 
 @if (erreur is not null)
@@ -37,7 +49,7 @@ else
                 <span class="valeur">@audit.Date.ToString("dd/MM/yyyy")</span>
             </div>
             <div class="info">
-                <span class="libelle">Personne observée</span>
+                <span class="libelle">Agent observé</span>
                 <span class="valeur">@NomUtilisateur(audit.IdObserve)</span>
             </div>
             <div class="info">
@@ -47,9 +59,11 @@ else
         </div>
     </div>
 
-    @* ---------- 2. Grille : les notes, non modifiables ---------- *@
+    @* ---------- 2. Grille : les notes, non modifiables (2 colonnes sur grand écran) ---------- *@
+    <MudGrid Spacing="3" Class="mb-4">
     @foreach (var partie in parties)
     {
+        <MudItem xs="12" lg="6">
         <div class="bloc partie">
             <div class="titre-bloc">
                 <span class="numero-partie">@partie.Ordre</span>
@@ -71,19 +85,25 @@ else
                 </div>
             }
         </div>
+        </MudItem>
     }
+    </MudGrid>
 
     @* ---------- 3. Remarques ---------- *@
     <div class="bloc">
         <div class="titre-bloc">Remarques</div>
         <div class="infos">
             <div class="info">
-                <span class="libelle">Vitres</span>
-                <span class="valeur">@Texte(audit.Vitres)</span>
+                <span class="libelle">Prestation réalisée</span>
+                <span class="valeur">@Texte(audit.Prestation)</span>
             </div>
             <div class="info">
-                <span class="libelle">Infos</span>
-                <span class="valeur">@Texte(audit.Infos)</span>
+                <span class="libelle">Vitres</span>
+                <span class="valeur">@OuiNon(audit.Vitres)</span>
+            </div>
+            <div class="info">
+                <span class="libelle">Informations</span>
+                <span class="valeur">@OuiNon(audit.Infos)</span>
             </div>
             <div class="info info-large">
                 <span class="libelle">Commentaires</span>
@@ -103,13 +123,21 @@ else
     [Parameter]
     public Guid Id { get; set; }
 
-    private const int NoteMax = 2;
-
     private AuditDTO? audit;
     private List<PartieDTO>? parties;
     private List<EntreesDTO> entrees = new List<EntreesDTO>();
     private List<UtilisateurDTO> utilisateurs = new List<UtilisateurDTO>();
     private string? erreur;
+
+    // Utilisateur connecté (null si inconnu de l'application ou route indisponible)
+    private UtilisateurDTO? moi;
+    private bool envoiEnCours;
+
+    private bool PeutRenvoyer => moi is not null && (moi.Role == Roles.Admin || moi.Id == audit!.IdAuditeur);
+
+    private UtilisateurDTO? AgentObserve => utilisateurs.FirstOrDefault(u => u.Id == audit!.IdObserve);
+
+    private bool AgentAUnMail => !string.IsNullOrWhiteSpace(AgentObserve?.Email);
 
     protected override async Task OnInitializedAsync()
     {
@@ -123,6 +151,7 @@ else
 
         entrees = await Http.GetFromJsonAsync<List<EntreesDTO>>("api/entrees/all") ?? new List<EntreesDTO>();
         utilisateurs = await Http.GetFromJsonAsync<List<UtilisateurDTO>>("api/utilisateurs/all") ?? new List<UtilisateurDTO>();
+        moi = await LireUtilisateurConnecte();
 
         // On affiche les parties et sous-parties actives, plus celles qui ont une note dans cet audit
         // (une sous-partie désactivée depuis doit rester visible dans un ancien audit)
@@ -134,6 +163,56 @@ else
             .Where(p => p.SousParties.Count > 0 && (p.Actif || p.SousParties.Any(sp => notees.Contains(sp.Id))))
             .OrderBy(p => p.Ordre)
             .ToList();
+    }
+
+    private async Task<UtilisateurDTO?> LireUtilisateurConnecte()
+    {
+        try
+        {
+            var reponse = await Http.GetAsync("api/utilisateurs/moi");
+            return reponse.IsSuccessStatusCode ? await reponse.Content.ReadFromJsonAsync<UtilisateurDTO>() : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return null; // pas de réseau : pas de bouton
+        }
+    }
+
+    // Renvoie le compte rendu par mail à l'agent observé, après confirmation
+    private async Task RenvoyerAudit()
+    {
+        var agent = AgentObserve!;
+        bool? oui = await Dialogues.ShowMessageBoxAsync("Renvoyer l'audit",
+            $"Le compte rendu va être renvoyé par mail à {agent.Prenom} {agent.Nom} ({agent.Email}).",
+            yesText: "Renvoyer", cancelText: "Annuler");
+        if (oui != true)
+            return;
+
+        envoiEnCours = true;
+        try
+        {
+            var reponse = await Http.PostAsync("api/audits/" + Id + "/renvoyer", null);
+            if (reponse.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Compte rendu renvoyé à " + agent.Prenom + " " + agent.Nom + ".", Severity.Success);
+            }
+            else
+            {
+                string message = await reponse.Content.ReadAsStringAsync();
+                int code = (int)reponse.StatusCode;
+                Snackbar.Add(code == 403 ? "Vous ne pouvez pas renvoyer cet audit."
+                           : message != "" && code < 500 ? message
+                           : "L'envoi du mail a échoué (" + code + ").", Severity.Error);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add("Pas de connexion : le mail n'a pas été renvoyé.", Severity.Warning);
+        }
+        finally
+        {
+            envoiEnCours = false;
+        }
     }
 
     private int? NoteDe(Guid idSousPartie)
@@ -161,14 +240,15 @@ else
         return string.IsNullOrWhiteSpace(valeur) ? "–" : valeur;
     }
 
+    private static string OuiNon(bool? valeur)
+    {
+        return valeur is null ? "–" : valeur.Value ? "Oui" : "Non";
+    }
+
     // Même calcul que sur la page de saisie : sur ce qui est noté seulement, arrondi au dixième
     private string AfficherPourcentage(IEnumerable<int?> listeNotes)
     {
-        var notees = listeNotes.Where(n => n != null).Select(n => n!.Value).ToList();
-        if (notees.Count == 0)
-            return "–";
-
-        double pourcentage = notees.Sum() * 100.0 / (notees.Count * NoteMax);
-        return pourcentage.ToString("0.0", new CultureInfo("fr-FR")) + " %";
+        double? pourcentage = Notation.Pourcentage(listeNotes);
+        return pourcentage is null ? "–" : pourcentage.Value.ToString("0.0", new CultureInfo("fr-FR")) + " %";
     }
 }

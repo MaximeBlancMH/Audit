@@ -1,0 +1,131 @@
+﻿@page "/agents"
+@using Audit.Shared
+@using System.Globalization
+@inject HttpClient Http
+
+<PageTitle>Moyennes par agent</PageTitle>
+
+<div class="entete">
+    <MudText Typo="Typo.h4">Moyennes par agent @annee</MudText>
+    <ChoixAnnee Annee="annee" AnneeChanged="ChangerAnnee" />
+</div>
+
+@if (lignes is null)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <div class="filtres">
+        <MudTextField T="string" @bind-Value="recherche" Label="Rechercher un agent"
+                      Immediate="true" Clearable="true"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" />
+        <span class="resultat">@LignesFiltrees.Count() agent(s)</span>
+    </div>
+
+    <div class="tableau-cdq">
+        <MudTable Items="LignesFiltrees" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
+            <HeaderContent>
+                <MudTh>Agent</MudTh>
+                <MudTh Style="text-align: center">Audits</MudTh>
+                <MudTh Style="text-align: center">1er audit</MudTh>
+                <MudTh Style="text-align: center">2e audit</MudTh>
+                <MudTh Style="text-align: center">3e audit</MudTh>
+                <MudTh Style="text-align: center">4e audit</MudTh>
+                <MudTh Style="text-align: center">Moyenne</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Agent"><span class="nom-agent">@context.Agent</span></MudTd>
+                <MudTd DataLabel="Audits" Style="text-align: center">@context.NbAudits</MudTd>
+                @for (int i = 1; i <= 4; i++)
+                {
+                    var c = context.Campagnes.FirstOrDefault(x => x.Numero == i);
+                    <MudTd DataLabel="@NomColonne(i)" Style="text-align: center">
+                        @if (c is null || c.NbAudits == 0)
+                        {
+                            <span class="note note-vide">–</span>
+                        }
+                        else
+                        {
+                            <span class="note note-@Niveau(c.Moyenne)">@Pourcentage(c.Moyenne)</span>
+                            <span class="nb-audits">@c.NbAudits audit(s)</span>
+                        }
+                    </MudTd>
+                }
+                <MudTd DataLabel="Moyenne" Style="text-align: center">
+                    @if (context.NbAudits == 0)
+                    {
+                        <span class="note note-vide note-moyenne">–</span>
+                    }
+                    else
+                    {
+                        <span class="note note-@Niveau(context.Moyenne) note-moyenne">@Pourcentage(context.Moyenne)</span>
+                    }
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    </div>
+}
+
+@code {
+    // Note maximale des moyennes renvoyées par le serveur (même valeur que sur l'accueil)
+    private const double NoteMax = Notation.NoteMax;
+
+    // Une ligne = un agent, notée sur les audits où il est l'agent observé
+    private List<MoyenneAgentDTO>? lignes;
+    private string? recherche;
+
+    // Année affichée (par défaut l'année en cours)
+    private int annee = DateTime.Now.Year;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerLignes();
+    }
+
+    // Changement d'année : on recharge les audits de cette année
+    private async Task ChangerAnnee(int nouvelleAnnee)
+    {
+        annee = nouvelleAnnee;
+        lignes = null;
+        await ChargerLignes();
+    }
+
+    private async Task ChargerLignes()
+    {
+        var moyennes = await Http.GetFromJsonAsync<List<MoyenneAgentDTO>>("api/audits/agents?annee=" + annee)
+                       ?? new List<MoyenneAgentDTO>();
+        var utilisateurs = await Http.GetFromJsonAsync<List<UtilisateurDTO>>("api/utilisateurs/all")
+                           ?? new List<UtilisateurDTO>();
+
+        // Les agents actifs sans audit cette année sont ajoutés avec « – »
+        var sansAudit = utilisateurs
+            .Where(u => u.Actif && !moyennes.Any(m => m.IdAgent == u.Id))
+            .Select(u => new MoyenneAgentDTO { IdAgent = u.Id, Agent = $"{u.Prenom} {u.Nom}".Trim() });
+
+        lignes = moyennes.Concat(sansAudit).OrderBy(l => l.Agent).ToList();
+    }
+
+    private static string NomColonne(int numero) => numero == 1 ? "1er audit" : numero + "e audit";
+
+    private IEnumerable<MoyenneAgentDTO> LignesFiltrees => lignes!.Where(l =>
+        string.IsNullOrWhiteSpace(recherche) || l.Agent.Contains(recherche, StringComparison.OrdinalIgnoreCase));
+
+    // Note du serveur (0 à NoteMax) affichée en pourcentage, arrondie au dixième
+    private string Pourcentage(double valeur)
+    {
+        return (valeur / NoteMax * 100).ToString("0.0", new CultureInfo("fr-FR")) + " %";
+    }
+
+    // Couleur : bon (75 % et plus), moyen (50 % et plus), faible (en dessous) — comme sur l'accueil
+    private string Niveau(double valeur)
+    {
+        double ratio = valeur / NoteMax;
+        if (ratio >= 0.75)
+            return "bon";
+        if (ratio >= 0.5)
+            return "moyen";
+        return "faible";
+    }
+}

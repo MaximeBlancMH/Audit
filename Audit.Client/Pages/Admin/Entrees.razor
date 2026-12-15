@@ -175,11 +175,11 @@ else
         quartiers = await Http.GetFromJsonAsync<List<QuartierDTO>>("api/quartiers/all");
 
         var utilisateurs = await Http.GetFromJsonAsync<List<UtilisateurDTO>>("api/utilisateurs/all") ?? new List<UtilisateurDTO>();
-        // Seuls les utilisateurs actifs avec le rôle CDQ peuvent être liés à une entrée
-        cdqs = utilisateurs.Where(u => u.Actif && u.Role == Roles.Cdq).OrderBy(u => u.Nom).ThenBy(u => u.Prenom).ToList();
+        // Seuls les utilisateurs actifs avec le rôle Agent peuvent être liés à une entrée
+        cdqs = utilisateurs.Where(u => u.Actif && u.Role == Roles.Agent).OrderBy(u => u.Nom).ThenBy(u => u.Prenom).ToList();
     }
 
-    // ---------- CDQ ----------
+    // ---------- Agents ----------
     private List<UtilisateurDTO> cdqs = new List<UtilisateurDTO>();
 
     private string NomCdq(Guid? id)

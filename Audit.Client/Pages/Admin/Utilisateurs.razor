@@ -1,7 +1,8 @@
-@page "/admin/utilisateurs"
+﻿@page "/admin/utilisateurs"
 @using Audit.Shared
 @using System.ComponentModel.DataAnnotations
 @inject HttpClient Http
+@inject UtilisateurConnecte Utilisateur
 
 <PageTitle>Utilisateurs</PageTitle>
 
@@ -35,10 +36,20 @@ else
             <MudTd DataLabel="Rôle">@NomRole(context.Role)</MudTd>
             <MudTd DataLabel="Actif">@(context.Actif ? "Oui" : "Non")</MudTd>
             <MudTd DataLabel="Actions" Style="text-align: right">
-                <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Modifier"
-                               OnClick="() => OuvrirModification(context)" />
-                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error" aria-label="Supprimer"
-                               OnClick="() => OuvrirSuppression(context)" />
+                @if (PeutModifier(context))
+                {
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Modifier"
+                                   OnClick="() => OuvrirModification(context)" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error" aria-label="Supprimer"
+                                   OnClick="() => OuvrirSuppression(context)" />
+                }
+                else
+                {
+                    @* Auditeur : ni son propre profil, ni ceux des administrateurs *@
+                    <MudTooltip Text="Seul un administrateur peut modifier ce profil">
+                        <MudIcon Icon="@Icons.Material.Outlined.Lock" Size="Size.Small" Color="Color.Default" Class="mx-2" />
+                    </MudTooltip>
+                }
             </MudTd>
         </RowTemplate>
     </MudTable>
@@ -64,7 +75,7 @@ else
 
             <MudSelect T="string" Label="Rôle" @bind-Value="utilisateurEdite.Role"
                        Variant="Variant.Outlined" Class="mb-3" ToStringFunc="NomRole">
-                @foreach (var role in Roles.Tous)
+                @foreach (var role in RolesProposes)
                 {
                     <MudSelectItem Value="role">@NomRole(role)</MudSelectItem>
                 }
@@ -109,8 +120,20 @@ else
     private List<UtilisateurDTO>? utilisateurs;
     private DialogOptions optionsModal = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, BackdropClick = false };
 
+    // Utilisateur connecté : un Auditeur ne modifie ni son profil, ni ceux des Admin, ni ne donne le rôle Admin
+    // (le serveur applique la même règle)
+    private UtilisateurDTO? moi;
+    private bool EstAuditeur => moi?.Role == Roles.Auditeur;
+
+    private bool PeutModifier(UtilisateurDTO u) =>
+        !EstAuditeur || (u.Id != moi!.Id && u.Role != Roles.Admin);
+
+    private IEnumerable<string> RolesProposes =>
+        EstAuditeur ? Roles.Tous.Where(r => r != Roles.Admin) : Roles.Tous;
+
     protected override async Task OnInitializedAsync()
     {
+        moi = await Utilisateur.Lire();
         await ChargerUtilisateurs();
     }
 
@@ -125,9 +148,8 @@ else
         return role switch
         {
             Roles.Admin => "Administrateur",
-            Roles.Menage => "Ménage",
-            Roles.Prestation => "Prestation",
-            Roles.Cdq => "CDQ",
+            Roles.Auditeur => "Auditeur",
+            Roles.Agent => "Agent",
             _ => ""
         };
     }
@@ -220,7 +242,7 @@ else
     private async Task<string> MessageErreur(HttpResponseMessage reponse, string messageGenerique)
     {
         string message = await reponse.Content.ReadAsStringAsync();
-        if ((int)reponse.StatusCode == 400 && message != "")
+        if (((int)reponse.StatusCode == 400 || (int)reponse.StatusCode == 403) && message != "")
             return message;
         return messageGenerique + " (" + (int)reponse.StatusCode + ").";
     }

@@ -2,4 +2,5 @@
   <Project Path="Audit.Client/Audit.Client.csproj" />
   <Project Path="Audit.Server/Audit.Server.csproj" />
   <Project Path="Audit.Shared/Audit.Shared.csproj" />
+  <Project Path="Audit.Tests/Audit.Tests.csproj" />
 </Solution>

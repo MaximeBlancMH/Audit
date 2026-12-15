@@ -57,6 +57,11 @@ namespace Audit.Server.Services
             }
         }
 
+        public async Task<bool> estUtilise(Guid id)
+        {
+            return await _context.Entrees.AnyAsync(e => e.IdQuartier == id);
+        }
+
         public async Task deleteQuartier(Quartier quartier)
         {
             _context.Quartiers.Remove(quartier);

@@ -1,0 +1,48 @@
+@inject HttpClient Http
+
+@* Liste des années ayant des campagnes (la plus récente en premier) *@
+<div class="choix-annee">
+    <MudSelect T="int" Value="Annee" ValueChanged="Changer" Label="Année"
+               Variant="Variant.Outlined" Margin="Margin.Dense">
+        @foreach (var a in annees)
+        {
+            <MudSelectItem Value="a">@a</MudSelectItem>
+        }
+    </MudSelect>
+</div>
+
+@code {
+    [Parameter]
+    public int Annee { get; set; }
+
+    [Parameter]
+    public EventCallback<int> AnneeChanged { get; set; }
+
+    private List<int> annees = new List<int> { DateTime.Now.Year };
+
+    protected override async Task OnInitializedAsync()
+    {
+        List<int> liste = new List<int>();
+        try
+        {
+            liste = await Http.GetFromJsonAsync<List<int>>("api/audits/annees") ?? new List<int>();
+        }
+        catch
+        {
+            // Route pas encore disponible côté serveur : on ne propose que l'année en cours
+        }
+
+        annees = liste
+            .Append(DateTime.Now.Year)
+            .Append(Annee)
+            .Distinct()
+            .OrderByDescending(a => a)
+            .ToList();
+    }
+
+    private async Task Changer(int annee)
+    {
+        Annee = annee;
+        await AnneeChanged.InvokeAsync(annee);
+    }
+}

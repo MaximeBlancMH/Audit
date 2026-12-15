@@ -58,12 +58,11 @@ public partial class AuditDbContext : DbContext
             entity.Property(e => e.IdCampagne).HasColumnName("id_campagne");
             entity.Property(e => e.IdCdq).HasColumnName("id_cdq");
             entity.Property(e => e.IdEntree).HasColumnName("id_entree");
-            entity.Property(e => e.Infos)
-                .HasMaxLength(255)
-                .HasColumnName("infos");
-            entity.Property(e => e.Vitres)
-                .HasMaxLength(255)
-                .HasColumnName("vitres");
+            entity.Property(e => e.Infos).HasColumnName("infos");
+            entity.Property(e => e.Vitres).HasColumnName("vitres");
+            entity.Property(e => e.Prestation)
+                .HasMaxLength(30)
+                .HasColumnName("prestation");
 
             entity.HasOne(d => d.IdAuditeurNavigation).WithMany(p => p.AuditEntreeIdAuditeurNavigations)
                 .HasForeignKey(d => d.IdAuditeur)
@@ -276,7 +275,7 @@ public partial class AuditDbContext : DbContext
                 .HasColumnName("prenom");
             entity.Property(e => e.Role)
                 .HasMaxLength(20)
-                .HasDefaultValue("Menage", "df_utilisateur_role")
+                .HasDefaultValue("Auditeur", "df_utilisateur_role")
                 .HasColumnName("role");
         });
 

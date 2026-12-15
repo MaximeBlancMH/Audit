@@ -1,6 +1,11 @@
-/* Styles propres à la page de consultation d'un audit (lecture seule) */
+﻿/* Styles propres à la page de consultation d'un audit (lecture seule) */
 
 .entete-page {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     margin: -8px 0 8px -8px;
 }
 
@@ -17,7 +22,10 @@
     margin-bottom: 16px;
 }
 
+/* Dans la grille 2 colonnes : les cartes d'une même ligne ont la même hauteur */
 .bloc.partie {
+    height: 100%;
+    margin-bottom: 0;
     border-top: 4px solid #78BE21;
     padding: 0;
     overflow: hidden;

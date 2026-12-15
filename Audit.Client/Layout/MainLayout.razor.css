@@ -1,4 +1,4 @@
-.page {
+﻿.page {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -73,5 +73,18 @@ main {
     .top-row, article {
         padding-left: 2rem !important;
         padding-right: 1.5rem !important;
+    }
+}
+
+/* Nom de l'utilisateur connecté dans la barre du haut (caché sur téléphone) */
+.nom-utilisateur {
+    margin-right: 4px;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+@media (max-width: 599.98px) {
+    .nom-utilisateur {
+        display: none;
     }
 }

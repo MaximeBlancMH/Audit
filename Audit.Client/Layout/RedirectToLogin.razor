@@ -1,0 +1,9 @@
+@inject NavigationManager Navigation
+
+@* Envoie vers la page de connexion Microsoft quand on n'est pas connecté *@
+@code {
+    protected override void OnInitialized()
+    {
+        Navigation.NavigateToLogin("authentication/login");
+    }
+}

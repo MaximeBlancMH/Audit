@@ -1,6 +1,6 @@
 {
-  "name": "Audit.Client",
-  "short_name": "Audit.Client",
+  "name": "Audit – Mâcon Habitat",
+  "short_name": "Audit",
   "id": "./",
   "start_url": "./",
   "display": "standalone",

@@ -15,7 +15,7 @@
       },
       "dotnetRunMessages": true,
       "applicationUrl": "https://localhost:7219;http://localhost:5027",
-      "launchBrowser": false
+      "launchBrowser": true
     },
     "Container (Dockerfile)": {
       "commandName": "Docker",

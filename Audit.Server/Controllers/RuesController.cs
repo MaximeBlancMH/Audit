@@ -22,13 +22,6 @@ namespace Audit.Server.Controllers
             return rues;
         }
 
-        [HttpGet("{id}")]
-        public async Task<RueDTO> Rue(Guid id)
-        {
-            RueDTO rue = new RueDTO();
-            return rue;
-        }
-
         [HttpPost]
         public async Task<RueDTO> CreateRue(RueDTO rueDTO)
         {
@@ -44,17 +37,17 @@ namespace Audit.Server.Controllers
         }
 
         [HttpDelete("{id}")]
-        public async Task DeleteRue(Guid id)
+        public async Task<IActionResult> DeleteRue(Guid id)
         {
             var rue = await _rueSrv.getRueById(id);
-            if (rue != null)
-            {
-                if(rue.Entrees.Count > 0)
-                {
-                    throw new Exception("Impossible de supprimer cette rue car elle est associée à des entrées.");
-                }
-                _rueSrv.deleteRue(rue);
-            }
+            if (rue == null)
+                return NotFound();
+
+            if (await _rueSrv.estUtilise(id))
+                return BadRequest("Impossible de supprimer cette rue : elle est associée à des entrées.");
+
+            await _rueSrv.deleteRue(rue);
+            return Ok();
         }
     }
 }

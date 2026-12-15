@@ -1,18 +1,31 @@
-﻿<MudNavMenu>
+﻿@using System.Reflection
+
+<MudNavMenu>
     <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Accueil</MudNavLink>
-    <MudNavLink Href="audits/nouveau" Icon="@Icons.Material.Filled.AddTask">Saisir un audit</MudNavLink>
-    <MudNavLink Href="entrees" Icon="@Icons.Material.Filled.Apartment">Entrées</MudNavLink>
 
-    <MudNavGroup Title="Tableaux" Icon="@Icons.Material.Filled.TableChart" Expanded="true">
-        <MudNavLink Href="entrees">Par entrée</MudNavLink>
-        <MudNavLink Href="tableaux/cdq">Par CDQ</MudNavLink>
-    </MudNavGroup>
+    @* Un agent n'a accès qu'à l'accueil, en consultation *@
+    @if (!EstAgent)
+    {
+        <MudNavLink Href="audits/nouveau" Icon="@Icons.Material.Filled.AddTask">Saisir un audit</MudNavLink>
+        <MudNavLink Href="agents" Icon="@Icons.Material.Filled.Groups">Agents</MudNavLink>
 
-    <MudNavGroup Title="Administration" Icon="@Icons.Material.Filled.Settings">
-        <MudNavLink Href="admin/entrees">Entrées</MudNavLink>
-        <MudNavLink Href="admin/quartiers">Quartiers</MudNavLink>
-        <MudNavLink Href="admin/rues">Rues</MudNavLink>
-        <MudNavLink Href="admin/grille">Grille d'audit</MudNavLink>
-        <MudNavLink Href="admin/utilisateurs">Utilisateurs</MudNavLink>
-    </MudNavGroup>
+        <MudNavGroup Title="Administration" Icon="@Icons.Material.Filled.Settings">
+            <MudNavLink Href="admin/entrees">Entrées</MudNavLink>
+            <MudNavLink Href="admin/quartiers">Quartiers</MudNavLink>
+            <MudNavLink Href="admin/rues">Rues</MudNavLink>
+            <MudNavLink Href="admin/grille">Grille d'audit</MudNavLink>
+            <MudNavLink Href="admin/utilisateurs">Utilisateurs</MudNavLink>
+        </MudNavGroup>
+    }
 </MudNavMenu>
+
+<div class="version">Version @version</div>
+
+@code {
+    private string version = Assembly.GetExecutingAssembly()
+        .GetName().Version?.ToString(3) ?? "";
+
+    // Fourni par MainLayout, qui le recalcule à chaque changement de page
+    [Parameter]
+    public bool EstAgent { get; set; }
+}

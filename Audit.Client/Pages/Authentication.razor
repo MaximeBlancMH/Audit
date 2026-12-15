@@ -1,0 +1,109 @@
+@page "/authentication/{action}"
+@attribute [AllowAnonymous]
+@inject NavigationManager Navigation
+
+@* Page technique : reçoit les retours de Microsoft (connexion, déconnexion) *@
+<RemoteAuthenticatorView Action="@Action">
+    @* ---------- Connexion ---------- *@
+    <LoggingIn>
+        @PanneauAttente("Connexion en cours", "Redirection vers Microsoft…")
+    </LoggingIn>
+    <CompletingLoggingIn>
+        @PanneauAttente("Connexion en cours", "Finalisation de la connexion…")
+    </CompletingLoggingIn>
+    <LogInFailed Context="message">
+        @PanneauErreur("La connexion a échoué", message)
+    </LogInFailed>
+
+    @* ---------- Déconnexion ---------- *@
+    <LogOut>
+        @PanneauAttente("Déconnexion en cours", "Fermeture de votre session…")
+    </LogOut>
+    <CompletingLogOut>
+        @PanneauAttente("Déconnexion en cours", "Finalisation de la déconnexion…")
+    </CompletingLogOut>
+    <LogOutFailed Context="message">
+        @PanneauErreur("La déconnexion a échoué", message)
+    </LogOutFailed>
+
+    @* Après la déconnexion : panneau centré avec un bouton pour se reconnecter *@
+    <LogOutSucceeded>
+        <div class="panneau-conteneur">
+            <div class="panneau">
+                <img src="Logo-MHabitat-2022.png" alt="Mâcon Habitat" class="logo" />
+                <h1 class="titre">Vous êtes déconnecté</h1>
+                <p class="texte">
+                    Pour accéder à l'application Audit, connectez-vous avec votre compte Microsoft professionnel.
+                </p>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                           StartIcon="@Icons.Material.Filled.Login" FullWidth="true"
+                           OnClick="SeConnecter">
+                    Se connecter
+                </MudButton>
+            </div>
+        </div>
+    </LogOutSucceeded>
+</RemoteAuthenticatorView>
+
+@code {
+    [Parameter]
+    public string? Action { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? EtatConnexion { get; set; }
+
+    // Si on arrive sur « déconnecté » alors qu'on est connecté (ex. retour de connexion), on va à l'accueil
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Action != RemoteAuthenticationActions.LogOutSucceeded || EtatConnexion is null)
+            return;
+
+        var etat = await EtatConnexion;
+        if (etat.User.Identity?.IsAuthenticated == true)
+            Navigation.NavigateTo("/", replace: true);
+    }
+
+    // Après la connexion, on revient à l'accueil (et non sur cette page « déconnecté »)
+    private void SeConnecter()
+    {
+        Navigation.NavigateToLogin("authentication/login", new InteractiveRequestOptions
+        {
+            Interaction = InteractionType.SignIn,
+            ReturnUrl = Navigation.BaseUri
+        });
+    }
+
+    // Panneau d'attente : logo, titre, texte et roue de chargement
+    private RenderFragment PanneauAttente(string titre, string texte) => __builder =>
+    {
+        <div class="panneau-conteneur">
+            <div class="panneau">
+                <img src="Logo-MHabitat-2022.png" alt="Mâcon Habitat" class="logo" />
+                <h1 class="titre">@titre</h1>
+                <p class="texte">@texte</p>
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            </div>
+        </div>
+    };
+
+    // Panneau d'erreur : message de Microsoft (s'il y en a un) et bouton pour réessayer
+    private RenderFragment PanneauErreur(string titre, string? message) => __builder =>
+    {
+        <div class="panneau-conteneur">
+            <div class="panneau panneau-erreur">
+                <img src="Logo-MHabitat-2022.png" alt="Mâcon Habitat" class="logo" />
+                <h1 class="titre">@titre</h1>
+                <p class="texte">Une erreur est survenue. Réessayez ou contactez le service informatique si le problème persiste.</p>
+                @if (!string.IsNullOrWhiteSpace(message))
+                {
+                    <p class="detail-erreur">@message</p>
+                }
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                           StartIcon="@Icons.Material.Filled.Refresh" FullWidth="true"
+                           OnClick="SeConnecter">
+                    Réessayer
+                </MudButton>
+            </div>
+        </div>
+    };
+}

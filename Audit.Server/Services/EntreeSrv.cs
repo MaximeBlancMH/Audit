@@ -36,34 +36,25 @@ namespace Audit.Server.Services
                 .ToListAsync();
         }
 
-        public async Task<List<Tuple<int, double>>> GetMeanAudits(Guid id, string year)
+        // Moyenne (0 à 2) de chaque audit de l'année, en une seule requête pour toutes les entrées.
+        // Les audits sans aucune note sont ignorés (même règle que la page Agents).
+        public async Task<List<(Guid IdEntree, int Numero, Guid IdAudit, double Moyenne)>> GetMoyennesAudits(int annee)
         {
-            List<Tuple<int, double>> means = new List<Tuple<int, double>>();
             var audits = await _context.AuditEntrees
-                .Include(a => a.AuditSousParties)
-                .Include(a => a.IdCampagneNavigation)
-                .Where(a => a.IdEntree == id && a.IdCampagneNavigation.Annee.ToString() == year)
-                .ToListAsync();
-            if (audits == null)
-                return means;
-
-            int i = 1;
-            foreach (var audit in audits)
-            {
-                int len = 0;
-                double sum = 0;
-
-                foreach (var sousPartie in audit.AuditSousParties)
+                .Where(a => a.IdCampagneNavigation.Annee == annee)
+                .Select(a => new
                 {
-                    sum += sousPartie.Note ?? 0;
-                    len++;
-                }
+                    a.IdEntree,
+                    a.IdCampagneNavigation.Numero,
+                    a.Id,
+                    Moyenne = a.AuditSousParties.Where(n => n.Note != null).Average(n => (double?)n.Note)
+                })
+                .ToListAsync();
 
-                means.Add(len > 0 ? new Tuple<int, double>(i, sum / len) : new Tuple<int, double>(i, 0));
-                i++;
-            }
-
-            return means;
+            return audits
+                .Where(a => a.Moyenne != null)
+                .Select(a => (a.IdEntree, a.Numero, a.Id, a.Moyenne!.Value))
+                .ToList();
         }
 
         public async Task CreateEntree(CreateEntreeDTO dto)
@@ -81,18 +72,20 @@ namespace Audit.Server.Services
             await _context.SaveChangesAsync();
         }
 
-        public async Task UpdateEntree(Guid id, EntreesDTO dto)
+        // Renvoie false si l'entrée n'existe pas
+        public async Task<bool> UpdateEntree(Guid id, EntreesDTO dto)
         {
             var entree = await _context.Entrees.FindAsync(id);
-            if (entree != null)
-            {
-                entree.IdQuartier = dto.IdQuartier;
-                entree.IdRue = dto.IdRue;
-                entree.Numero = dto.Numero.ToString();
-                entree.Actif = dto.Actif;
-                entree.IdCdq = dto.IdCdq;
-                await _context.SaveChangesAsync();
-            }
+            if (entree == null)
+                return false;
+
+            entree.IdQuartier = dto.IdQuartier;
+            entree.IdRue = dto.IdRue;
+            entree.Numero = dto.Numero!;
+            entree.Actif = dto.Actif;
+            entree.IdCdq = dto.IdCdq;
+            await _context.SaveChangesAsync();
+            return true;
         }
 
         public async Task DeleteEntree(Entree entree)

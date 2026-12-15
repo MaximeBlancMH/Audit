@@ -10,10 +10,12 @@ namespace Audit.Server.Controllers
     public class EntreesController : Controller
     {
         private readonly EntreeSrv _entreeService;
-            
-        public EntreesController(EntreeSrv entreeService)
+        private readonly UtilisateurSrv _utilisateurSrv;
+
+        public EntreesController(EntreeSrv entreeService, UtilisateurSrv utilisateurSrv)
         {
             _entreeService = entreeService;
+            _utilisateurSrv = utilisateurSrv;
         }
 
         [HttpGet("all")]
@@ -24,16 +26,18 @@ namespace Audit.Server.Controllers
 
             foreach(var e in entrees)
             {
-                EntreesDTO eDto = new EntreesDTO();
-                eDto.Id = e.Id;
-                eDto.IdQuartier = e.IdQuartier;
-                eDto.IdRue = e.IdRue;
-                eDto.Quartier = e.IdQuartierNavigation.Nom;
-                eDto.Rue = e.IdRueNavigation.Nom;
-                eDto.Numero = e.Numero;
-                eDto.Actif = e.Actif;
-                eDto.IdCdq = e.IdCdq;
-                eDto.Agent = NomCdq(e);
+                EntreesDTO eDto = new EntreesDTO
+                {
+                    Id = e.Id,
+                    IdQuartier = e.IdQuartier,
+                    IdRue = e.IdRue,
+                    Quartier = e.IdQuartierNavigation.Nom,
+                    Rue = e.IdRueNavigation.Nom,
+                    Numero = e.Numero,
+                    Actif = e.Actif,
+                    IdCdq = e.IdCdq,
+                    Agent = NomCdq(e)
+                };
                 dtos.Add(eDto);
             }
 
@@ -41,15 +45,25 @@ namespace Audit.Server.Controllers
         }
 
         [HttpPut("{id}")]
-        public async Task UpdateEntree(Guid id, EntreesDTO dto)
+        public async Task<IActionResult> UpdateEntree(Guid id, EntreesDTO dto)
         {
-            await _entreeService.UpdateEntree(id, dto);
+            return await _entreeService.UpdateEntree(id, dto) ? Ok() : NotFound();
         }
 
         [HttpGet]
-        public async Task<List<EntreesDTO>> AuditsEntree()
+        [AutoriseAgent]
+        public async Task<List<EntreesDTO>> AuditsEntree([FromQuery] int? annee)
         {
+            int anneeChoisie = annee ?? DateTime.Now.Year;
             List<Entree> entrees = await _entreeService.GetAllAsync();
+
+            var moi = await _utilisateurSrv.GetUtilisateurConnecte(User);
+            if (moi?.Role == Roles.Agent)
+                entrees = entrees.Where(e => e.IdCdq == moi.Id).ToList();
+
+            // Une seule requête pour tous les audits de l'année, regroupés par entrée
+            var auditsParEntree = (await _entreeService.GetMoyennesAudits(anneeChoisie))
+                .ToLookup(a => a.IdEntree);
 
             List<EntreesDTO> dtos = new List<EntreesDTO>();
 
@@ -64,30 +78,31 @@ namespace Audit.Server.Controllers
                     Rue = e.IdRueNavigation.Nom,
                     Numero = e.Numero
                 };
-                List<Tuple<int, double>> means = await _entreeService.GetMeanAudits(e.Id, DateTime.Now.Year.ToString());
 
-                double totalMean = 0;
-                foreach (var mean in means)
+                var audits = auditsParEntree[e.Id].ToList();
+                foreach (var audit in audits)
                 {
-                    switch(mean.Item1)
+                    switch (audit.Numero)
                     {
                         case 1:
-                            eDto.Premier_Audit = mean.Item2;
+                            eDto.Premier_Audit = audit.Moyenne;
+                            eDto.IdPremierAudit = audit.IdAudit;
                             break;
                         case 2:
-                            eDto.Deuxieme_Audit = mean.Item2;
+                            eDto.Deuxieme_Audit = audit.Moyenne;
+                            eDto.IdDeuxiemeAudit = audit.IdAudit;
                             break;
                         case 3:
-                            eDto.Troisieme_Audit = mean.Item2;
+                            eDto.Troisieme_Audit = audit.Moyenne;
+                            eDto.IdTroisiemeAudit = audit.IdAudit;
                             break;
                         case 4:
-                            eDto.Quatrieme_Audit = mean.Item2;
+                            eDto.Quatrieme_Audit = audit.Moyenne;
+                            eDto.IdQuatriemeAudit = audit.IdAudit;
                             break;
                     }
-
-                    totalMean += mean.Item2;
                 }
-                eDto.Moyenne = means.Count > 0 ? totalMean / means.Count : 0;
+                eDto.Moyenne = audits.Count > 0 ? audits.Average(a => a.Moyenne) : 0;
 
                 dtos.Add(eDto);
             }
@@ -95,7 +110,7 @@ namespace Audit.Server.Controllers
             return dtos;
         }
 
-        
+
         private static string? NomCdq(Entree e)
         {
             if (e.IdCdqNavigation == null)
@@ -106,8 +121,7 @@ namespace Audit.Server.Controllers
         [HttpPost]
         public async Task createEntree(CreateEntreeDTO dto)
         {
-            if (!dto.Actif)
-                dto.Actif = true;
+            dto.Actif = true; // une nouvelle entrée est toujours active
             await _entreeService.CreateEntree(dto);
         }
 

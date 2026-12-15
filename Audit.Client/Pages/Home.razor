@@ -1,11 +1,16 @@
 ﻿@page "/"
 @using Audit.Shared
 @using System.Globalization
-@inject HttpClient Http
+@inject HorsLigne HorsLigne
+@inject UtilisateurConnecte Utilisateur
+@implements IDisposable
 
 <PageTitle>Accueil</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Audits @DateTime.Now.Year</MudText>
+<div class="entete">
+    <MudText Typo="Typo.h4">Audits @annee</MudText>
+    <ChoixAnnee Annee="annee" AnneeChanged="ChangerAnnee" />
+</div>
 
 @if (entrees is null)
 {
@@ -40,15 +45,18 @@ else
                     }
                 </MudSelect>
             </MudItem>
-            <MudItem xs="12" sm="6" lg="2">
-                <MudSelect T="string" @bind-Value="filtreCdq" Label="Agent"
-                           Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
-                    @foreach (var c in Cdqs)
-                    {
-                        <MudSelectItem Value="c">@c</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
+            @if (!estAgent)
+            {
+                <MudItem xs="12" sm="6" lg="2">
+                    <MudSelect T="string" @bind-Value="filtreCdq" Label="Agent"
+                               Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        @foreach (var c in Cdqs)
+                        {
+                            <MudSelectItem Value="c">@c</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            }
         </MudGrid>
 
         <div class="resultat-filtres">
@@ -74,8 +82,14 @@ else
                 <MudTh Style="text-align: center">3e audit</MudTh>
                 <MudTh Style="text-align: center">4e audit</MudTh>
                 <MudTh Style="text-align: center">Moyenne</MudTh>
-                <MudTh>Agent</MudTh>
-                <MudTh Style="text-align: right">Actions</MudTh>
+                @if (!estAgent)
+                {
+                    <MudTh>Agent</MudTh>
+                }
+                @if (PeutSaisir)
+                {
+                    <MudTh Style="text-align: right">Actions</MudTh>
+                }
             </HeaderContent>
             <RowTemplate>
                 <MudTd DataLabel="Quartier"><span class="quartier">@context.Quartier</span></MudTd>
@@ -86,16 +100,31 @@ else
                 <MudTd DataLabel="3e audit" Style="text-align: center">@BadgeNote(context.Troisieme_Audit, context.IdTroisiemeAudit)</MudTd>
                 <MudTd DataLabel="4e audit" Style="text-align: center">@BadgeNote(context.Quatrieme_Audit, context.IdQuatriemeAudit)</MudTd>
                 <MudTd DataLabel="Moyenne" Style="text-align: center">
-                    <span class="note note-@Niveau(context.Moyenne) note-moyenne">@Pourcentage(context.Moyenne)</span>
+                    @* Aucun audit cette année : « – » comme dans les colonnes d'audit, pas 0 % *@
+                    @if (AucunAudit(context))
+                    {
+                        <span class="note note-vide note-moyenne">–</span>
+                    }
+                    else
+                    {
+                        <span class="note note-@Niveau(context.Moyenne) note-moyenne">@Pourcentage(context.Moyenne)</span>
+                    }
                 </MudTd>
-                <MudTd DataLabel="Agent">@context.Agent</MudTd>
-                <MudTd DataLabel="Actions" Style="text-align: right">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                               StartIcon="@Icons.Material.Filled.AddTask"
-                               Href="@LienNouvelAudit(context)">
-                        Nouvel audit
-                    </MudButton>
-                </MudTd>
+                @if (!estAgent)
+                {
+                    <MudTd DataLabel="Agent">@context.Agent</MudTd>
+                }
+                @* On ne saisit un audit que pour l'année en cours (et jamais en tant qu'agent) *@
+                @if (PeutSaisir)
+                {
+                    <MudTd DataLabel="Actions" Style="text-align: right">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.AddTask"
+                                   Href="@LienNouvelAudit(context)">
+                            Nouvel audit
+                        </MudButton>
+                    </MudTd>
+                }
             </RowTemplate>
         </MudTable>
     </div>
@@ -103,6 +132,19 @@ else
 
 @code {
     private List<EntreesDTO>? entrees;
+
+    // Année affichée (par défaut l'année en cours)
+    private int annee = DateTime.Now.Year;
+    private bool AnneeEnCours => annee == DateTime.Now.Year;
+
+    // Agent connecté : uniquement ses entrées, en consultation (pas de saisie, pas d'ouverture des audits)
+    private bool estAgent;
+    private Guid? idMoi;
+    private bool PeutSaisir => AnneeEnCours && !estAgent;
+
+    private static bool AucunAudit(EntreesDTO e) =>
+        e.IdPremierAudit is null && e.IdDeuxiemeAudit is null && e.IdTroisiemeAudit is null && e.IdQuatriemeAudit is null;
+
     // Lien vers la saisie, avec l'entrée et l'agent déjà renseignés
     // (la page de saisie trouve elle-même la prochaine campagne de l'entrée)
     private string LienNouvelAudit(EntreesDTO e)
@@ -113,8 +155,8 @@ else
         return lien;
     }
 
-    // Note maximale des valeurs renvoyées par le serveur (2 aujourd'hui ; 100 si tu passes en pourcentage)
-    private const double NoteMax = 2;
+    // Note maximale des valeurs renvoyées par le serveur (règle commune : Audit.Shared/Notation.cs)
+    private const double NoteMax = Notation.NoteMax;
 
     // ---------- Filtres ----------
     private string? recherche;
@@ -166,7 +208,62 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        entrees = await Http.GetFromJsonAsync<List<EntreesDTO>>("api/entrees");    }
+        HorsLigne.AuditEnvoye += Actualiser;
+        var moi = await Utilisateur.Lire();
+        estAgent = moi?.Role == Roles.Agent;
+        idMoi = moi?.Id;
+        await ChargerEntrees();
+    }
+
+    // Un audit en attente vient de partir (retour du réseau) : on recharge le tableau, filtres gardés
+    private bool actualisationEnCours;
+    private bool actualisationARefaire;
+
+    private async void Actualiser()
+    {
+        // Audit envoyé pendant une actualisation : on rechargera une fois de plus à la fin
+        actualisationARefaire = true;
+        if (actualisationEnCours)
+            return;
+        actualisationEnCours = true;
+        try
+        {
+            while (actualisationARefaire)
+            {
+                actualisationARefaire = false;
+                // Petite attente : si d'autres audits partent juste après, on ne recharge qu'une fois
+                await Task.Delay(1000);
+                await ChargerEntrees();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch
+        {
+            // Échec de l'actualisation : le tableau garde les chiffres affichés
+        }
+        finally
+        {
+            actualisationEnCours = false;
+        }
+    }
+
+    public void Dispose() => HorsLigne.AuditEnvoye -= Actualiser;
+
+    private async Task ChargerEntrees()
+    {
+        // Sans réseau : derniers chiffres gardés sur le téléphone (liste vide s'il n'y en a pas)
+        var liste = await HorsLigne.Charger<List<EntreesDTO>>("api/entrees?annee=" + annee) ?? new List<EntreesDTO>();
+        // Agent : seulement les entrées qui lui sont attribuées (le serveur filtre aussi)
+        entrees = estAgent ? liste.Where(e => e.IdCdq == idMoi).ToList() : liste;
+    }
+
+    // Changement d'année : on recharge les audits de cette année (les filtres sont gardés)
+    private async Task ChangerAnnee(int nouvelleAnnee)
+    {
+        annee = nouvelleAnnee;
+        entrees = null;
+        await ChargerEntrees();
+    }
 
     // Note arrondie au dixième, avec une virgule
     private string Note(double valeur)
@@ -197,6 +294,11 @@ else
         if (idAudit is null)
         {
             <span class="note note-vide">–</span>
+        }
+        else if (estAgent)
+        {
+            @* Agent : le score seulement, sans ouvrir le détail de l'audit *@
+            <span class="note note-@Niveau(valeur)">@Pourcentage(valeur)</span>
         }
         else
         {

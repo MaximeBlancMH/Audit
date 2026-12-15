@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Audit.Shared
@@ -13,7 +13,7 @@ namespace Audit.Shared
 
         public string? Email { get; set; }
 
-        public string Role { get; set; } = Roles.Menage;
+        public string Role { get; set; } = Roles.Auditeur;
 
         public bool Actif { get; set; } = true;
     }
@@ -22,10 +22,9 @@ namespace Audit.Shared
     public static class Roles
     {
         public const string Admin = "Admin";
-        public const string Menage = "Menage";
-        public const string Prestation = "Prestation";
-        public const string Cdq = "CDQ";
+        public const string Auditeur = "Auditeur";
+        public const string Agent = "Agent";
 
-        public static readonly List<string> Tous = new List<string> { Admin, Menage, Prestation, Cdq };
+        public static readonly List<string> Tous = new List<string> { Admin, Auditeur, Agent };
     }
 }

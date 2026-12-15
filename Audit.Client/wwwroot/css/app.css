@@ -1,4 +1,4 @@
-html, body {
+﻿html, body {
     font-family: 'Inter', 'Segoe UI', sans-serif;
     -webkit-font-smoothing: antialiased;
 }
@@ -220,39 +220,170 @@ html .mud-table .mud-table-body .mud-table-row:hover {
         content: "An error has occurred."
     }
 
-.loading-progress {
+/* ---------- Écran de démarrage (avant que Blazor soit chargé) ----------
+   Blazor fournit --blazor-load-percentage (0 % à 100 %) pendant le chargement :
+   le balai avance de gauche à droite et la saleté est « coupée » derrière lui. */
+.demarrage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 16px;
+    background: #FFFFFF;
+    font-family: Inter, "Segoe UI", Arial, sans-serif;
+    overflow: hidden;
+}
+
+.demarrage-logo {
+    width: 72px;
+    height: 72px;
+    border-radius: 16px;
+}
+
+.demarrage-scene {
+    position: relative;
+    width: min(80vw, 420px);
+    aspect-ratio: 2 / 1;
+}
+
+/* Le sol */
+.demarrage-scene::before {
+    content: "";
     position: absolute;
+    left: 0;
+    right: 0;
+    top: 87%;
+    height: 3px;
+    border-radius: 2px;
+    background: #CBD5E1;
+}
+
+.demarrage-immeubles,
+.demarrage-salete,
+.demarrage-propre {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transition: clip-path 0.2s linear;
+}
+
+/* Saleté : seulement à droite du balai */
+.demarrage-salete {
+    clip-path: inset(0 0 0 var(--blazor-load-percentage, 0%));
+}
+
+/* Étincelles : seulement à gauche du balai (déjà propre) */
+.demarrage-propre {
+    clip-path: inset(0 calc(100% - var(--blazor-load-percentage, 0%)) 0 0);
+}
+
+.demarrage-propre path {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: demarrage-scintille 1.2s ease-in-out infinite;
+}
+
+.demarrage-propre path:nth-child(2n) {
+    animation-delay: 0.6s;
+}
+
+.demarrage-araignee {
+    transform-box: view-box;
+    transform-origin: 360px 67px;
+    animation: demarrage-araignee 2.4s ease-in-out infinite;
+}
+
+/* Le balai suit le pourcentage ; ses poils sont centrés sur la limite propre / sale */
+.demarrage-balai {
+    position: absolute;
+    bottom: 13%;
+    left: var(--blazor-load-percentage, 0%);
+    width: 22%;
+    transform: translateX(-45%);
+    transition: left 0.2s linear;
+}
+
+.demarrage-balai-dessin {
     display: block;
-    width: 8rem;
-    height: 8rem;
-    inset: 20vh 0 auto 0;
-    margin: 0 auto 0 auto;
+    width: 100%;
+    transform-origin: 72% 0;
+    animation: demarrage-balaie 0.5s ease-in-out infinite alternate;
 }
 
-    .loading-progress circle {
-        fill: none;
-        stroke: #e0e0e0;
-        stroke-width: 0.6rem;
-        transform-origin: 50% 50%;
-        transform: rotate(-90deg);
-    }
-
-        .loading-progress circle:last-child {
-            stroke: #78BE21;
-            stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
-            transition: stroke-dasharray 0.05s ease-in-out;
-        }
-
-.loading-progress-text {
+/* Petits nuages de poussière soulevés par le balai */
+.demarrage-nuage {
     position: absolute;
-    text-align: center;
-    font-weight: bold;
-    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+    bottom: 0;
+    left: 70%;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #CBD5E1;
+    opacity: 0;
+    animation: demarrage-nuage 0.9s ease-out infinite;
 }
 
-    .loading-progress-text:after {
-        content: var(--blazor-load-percentage-text, "Loading");
+.demarrage-nuage:nth-child(2) {
+    left: 80%;
+    animation-delay: 0.3s;
+}
+
+.demarrage-nuage:nth-child(3) {
+    left: 90%;
+    animation-delay: 0.6s;
+}
+
+.demarrage-titre {
+    margin: 8px 0 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #1B2A35;
+}
+
+.demarrage-texte {
+    margin: 0;
+    color: #64748B;
+}
+
+    .demarrage-texte::after {
+        content: var(--blazor-load-percentage-text, "");
+        font-weight: 600;
+        color: #78BE21;
     }
+
+@keyframes demarrage-balaie {
+    from { transform: rotate(-10deg); }
+    to { transform: rotate(10deg); }
+}
+
+@keyframes demarrage-nuage {
+    0% { opacity: 0.8; transform: translate(0, 0) scale(0.4); }
+    100% { opacity: 0; transform: translate(22px, -26px) scale(1.5); }
+}
+
+@keyframes demarrage-araignee {
+    0%, 100% { transform: rotate(-6deg); }
+    50% { transform: rotate(6deg); }
+}
+
+@keyframes demarrage-scintille {
+    0%, 100% { transform: scale(0.6); opacity: 0.5; }
+    50% { transform: scale(1.1); opacity: 1; }
+}
+
+/* Sans animations si le téléphone les a désactivées */
+@media (prefers-reduced-motion: reduce) {
+    .demarrage-balai-dessin,
+    .demarrage-nuage,
+    .demarrage-araignee,
+    .demarrage-propre path {
+        animation: none;
+    }
+}
 
 code {
     color: #c02d76;

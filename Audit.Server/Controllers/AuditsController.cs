@@ -2,6 +2,8 @@
 using Audit.Shared;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Identity.Web;
 
 namespace Audit.Server.Controllers
 {
@@ -10,85 +12,83 @@ namespace Audit.Server.Controllers
     public class AuditsController : Controller
     {
         private readonly AuditEntreeSrv _auditSrv;
+        private readonly UtilisateurSrv _utilisateurSrv;
+        private readonly MailSrv _mailSrv;
+        private readonly ILogger<AuditsController> _logger;
 
-        public AuditsController(AuditEntreeSrv auditSrv)
+        public AuditsController(AuditEntreeSrv auditSrv, UtilisateurSrv utilisateurSrv, MailSrv mailSrv, ILogger<AuditsController> logger)
         {
             _auditSrv = auditSrv;
+            _utilisateurSrv = utilisateurSrv;
+            _mailSrv = mailSrv;
+            _logger = logger;
         }
 
-        [HttpGet]
-        public async Task<List<AuditDTO>> Index()
+        [HttpGet("{id}")]
+        public async Task<ActionResult<AuditDTO>> GetAudit(Guid id)
         {
-            return await _auditSrv.GetAllAsync();
+            var audit = await _auditSrv.GetAuditById(id);
+            if (audit == null)
+                return NotFound();
+            return audit;
         }
 
         [HttpPost]
-        public async Task SaveAudit(AuditDTO audit)
+        public async Task<IActionResult> SaveAudit(AuditDTO audit)
         {
-            await _auditSrv.SaveAudit(audit);
-        }
 
-        // GET: AuditController/Create
-        public ActionResult Create()
-        {
-            return View();
-        }
+            string? oid = User.GetObjectId();
+            Guid idAuditeur;
+            if (oid is null)
+            {
+                return Unauthorized();
+            }
+            else
+            {
+                string? email = User.FindFirst("preferred_username")?.Value
+                             ?? User.FindFirst("upn")?.Value
+                             ?? User.FindFirst(System.Security.Claims.ClaimTypes.Upn)?.Value;
 
-        // POST: AuditController/Create
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public ActionResult Create(IFormCollection collection)
-        {
+                var auditeur = await _utilisateurSrv.GetUtilisateurConnecte(Guid.Parse(oid), email);
+                if (auditeur is null)
+                    return BadRequest("Votre compte n'est pas enregistré dans l'application.");
+                idAuditeur = auditeur.Id;
+            }
+
+            if (audit.Id != Guid.Empty && await _auditSrv.Existe(audit.Id))
+                return Ok();
+
+            var campagne = await _auditSrv.GetNextCampagne(audit.IdEntree, audit.Date.Year);
+            if (campagne is null)
+                return BadRequest($"Les 4 audits de {audit.Date.Year} ont déjà été réalisés pour cette entrée.");
+
+            audit.IdCampagne = campagne.Id;
+
+            Guid idAudit;
             try
             {
-                return RedirectToAction(nameof(Index));
+                idAudit = await _auditSrv.SaveAudit(audit, idAuditeur);
             }
-            catch
+            catch (DbUpdateException e) when (e.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
             {
-                return View();
+                // Index unique entrée + campagne : audit déjà enregistré (ex. renvoyé après une coupure réseau)
+                return Conflict("Un audit est déjà enregistré pour cette entrée et cette campagne.");
             }
-        }
 
-        // GET: AuditController/Edit/5
-        public ActionResult Edit(int id)
-        {
-            return View();
-        }
+            // Compte rendu par mail à l'agent observé (l'audit reste enregistré même si l'envoi échoue)
+            if (audit.EnvoyerMail)
+            {
+                try
+                {
+                    await _mailSrv.EnvoyerCompteRendu(idAudit);
+                }
+                catch (Exception e)
+                {
+                    _logger.LogError(e, "Échec de l'envoi du mail pour l'audit {IdAudit}", idAudit);
+                }
+            }
 
-        // POST: AuditController/Edit/5
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public ActionResult Edit(int id, IFormCollection collection)
-        {
-            try
-            {
-                return RedirectToAction(nameof(Index));
-            }
-            catch
-            {
-                return View();
-            }
-        }
-
-        // GET: AuditController/Delete/5
-        public ActionResult Delete(int id)
-        {
-            return View();
-        }
-
-        // POST: AuditController/Delete/5
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public ActionResult Delete(int id, IFormCollection collection)
-        {
-            try
-            {
-                return RedirectToAction(nameof(Index));
-            }
-            catch
-            {
-                return View();
-            }
+            return Ok();
         }
 
         [HttpGet("campagne/{idEntree}/suivante")]
@@ -96,6 +96,47 @@ namespace Audit.Server.Controllers
         {
             var campagne = await _auditSrv.GetNextCampagne(idEntree);
             return campagne is null ? NotFound("Les 4 audits ont été réalisés pour cette année") : Ok(campagne);
+        }
+
+        [HttpGet("annees")]
+        [AutoriseAgent]
+        public async Task<List<int>> GetAnnees()
+        {
+            return await _auditSrv.GetAnnees();
+        }
+
+        [HttpGet("agents")]
+        public async Task<List<MoyenneAgentDTO>> GetMoyennesAgents([FromQuery] int annee)
+        {
+            return await _auditSrv.GetMoyennesAgents(annee);
+        }
+
+        [HttpPost("{id}/renvoyer")]
+        public async Task<IActionResult> RenvoyerMail(Guid id)
+        {
+            var moi = await _utilisateurSrv.GetUtilisateurConnecte(User);
+            if (moi is null)
+                return BadRequest("Votre compte n'est pas enregistré dans l'application.");
+
+            var audit = await _auditSrv.GetAuditById(id);
+            if (audit is null)
+                return NotFound();
+
+            if (moi.Role != Roles.Admin && moi.Id != audit.IdAuditeur)
+                return Forbid();
+
+            try
+            {
+                if (!await _mailSrv.EnvoyerCompteRendu(id))
+                    return BadRequest("L'agent observé n'a pas d'adresse mail.");
+            }
+            catch (Exception e)
+            {
+                _logger.LogError(e, "Échec du renvoi du mail pour l'audit {IdAudit}", id);
+                return StatusCode(502, "L'envoi du mail a échoué.");
+            }
+
+            return Ok();
         }
     }
 }

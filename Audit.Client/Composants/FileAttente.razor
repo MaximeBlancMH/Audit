@@ -1,0 +1,94 @@
+﻿@using Audit.Client.Services
+@implements IDisposable
+@inject HorsLigne HorsLigne
+@inject IDialogService Dialogues
+@inject ISnackbar Snackbar
+
+@* Audits saisis sans réseau, en attente d'envoi (affiché en haut de chaque page) *@
+@if (file.Count > 0)
+{
+    <MudAlert Severity="@(file.Any(a => a.Erreur is not null) ? Severity.Error : Severity.Warning)" Class="mb-4">
+        <div class="file-titre">
+            <span>@file.Count audit(s) en attente d'envoi</span>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                       OnClick="EnvoyerTout" Disabled="envoiEnCours">Envoyer maintenant</MudButton>
+            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => detail = !detail">
+                @(detail ? "Masquer" : "Détail")
+            </MudButton>
+        </div>
+        @if (detail)
+        {
+            @foreach (var a in file)
+            {
+                <div class="file-ligne">
+                    <span>@a.Libelle – @a.Audit.Date.ToString("dd/MM/yyyy")</span>
+                    @if (a.Erreur is not null)
+                    {
+                        <span class="file-erreur">@a.Erreur</span>
+                    }
+                    <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="envoiEnCours"
+                               OnClick="() => Reessayer(a)">Réessayer</MudButton>
+                    <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" Disabled="envoiEnCours"
+                               OnClick="() => Supprimer(a)">Supprimer</MudButton>
+                </div>
+            }
+        }
+    </MudAlert>
+}
+
+@code {
+    private List<AuditEnAttente> file = new List<AuditEnAttente>();
+    private bool detail;
+    private bool envoiEnCours;
+
+    protected override async Task OnInitializedAsync()
+    {
+        HorsLigne.FileChangee += Rafraichir;
+        file = await HorsLigne.LireFile();
+    }
+
+    private async void Rafraichir()
+    {
+        file = await HorsLigne.LireFile();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task EnvoyerTout()
+    {
+        envoiEnCours = true;
+        foreach (var a in file.ToList())
+        {
+            var (resultat, _) = await HorsLigne.Envoyer(a);
+            if (resultat == ResultatEnvoi.HorsLigne)
+            {
+                Snackbar.Add("Toujours pas de connexion.", Severity.Warning);
+                break;
+            }
+        }
+        envoiEnCours = false;
+    }
+
+    private async Task Reessayer(AuditEnAttente a)
+    {
+        envoiEnCours = true;
+        var (resultat, message) = await HorsLigne.Envoyer(a);
+        envoiEnCours = false;
+        if (resultat == ResultatEnvoi.Envoye)
+            Snackbar.Add("Audit envoyé.", Severity.Success);
+        else if (resultat == ResultatEnvoi.HorsLigne)
+            Snackbar.Add("Toujours pas de connexion.", Severity.Warning);
+        else
+            Snackbar.Add(message ?? "Audit refusé.", Severity.Error);
+    }
+
+    private async Task Supprimer(AuditEnAttente a)
+    {
+        bool? oui = await Dialogues.ShowMessageBoxAsync("Supprimer l'audit",
+            "Cet audit n'a pas été envoyé. Il sera perdu définitivement. Continuer ?",
+            yesText: "Supprimer", cancelText: "Annuler");
+        if (oui == true)
+            await HorsLigne.Retirer(a.Audit.Id);
+    }
+
+    public void Dispose() => HorsLigne.FileChangee -= Rafraichir;
+}

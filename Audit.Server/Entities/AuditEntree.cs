@@ -11,9 +11,11 @@ public partial class AuditEntree
 
     public bool EstSigne { get; set; }
 
-    public string? Infos { get; set; }
+    public bool? Infos { get; set; }
 
-    public string? Vitres { get; set; }
+    public bool? Vitres { get; set; }
+
+    public string? Prestation { get; set; }
 
     public string? Commentaires { get; set; }
 

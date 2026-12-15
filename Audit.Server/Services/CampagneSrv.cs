@@ -19,16 +19,20 @@ namespace Audit.Server.Services
             if (existe)
                 return;
 
-            for (int numero = 1; numero <= 4; numero++)
+            var campagnes = Enumerable.Range(1, 4)
+                .Select(numero => new Campagne { Id = Guid.NewGuid(), Annee = annee, Numero = numero })
+                .ToList();
+            _context.Campagnes.AddRange(campagnes);
+            try
             {
-                _context.Campagnes.Add(new Campagne
-                {
-                    Id = Guid.NewGuid(),
-                    Annee = annee,
-                    Numero = numero
-                });
+                await _context.SaveChangesAsync();
             }
-            await _context.SaveChangesAsync();
+            catch (DbUpdateException)
+            {
+                // Deux requêtes en même temps : l'autre a déjà créé les campagnes (index unique annee + numero)
+                foreach (var c in campagnes)
+                    _context.Entry(c).State = EntityState.Detached;
+            }
         }
     }
 }

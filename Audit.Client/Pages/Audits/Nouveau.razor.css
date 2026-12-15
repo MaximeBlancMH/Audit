@@ -172,3 +172,23 @@
         min-height: 44px;
     }
 }
+
+/* ---------- Vitres / Informations : libellé à gauche, boutons Oui / Non à droite ---------- */
+.ligne-oui-non {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    color: #1B2A35;
+}
+
+/* Sur toutes les tailles d'écran, les boutons Oui / Non restent sur la ligne du libellé */
+.ligne-oui-non .boutons-note {
+    width: auto;
+}
+
+.ligne-oui-non .bouton-oui-non {
+    flex: none;
+    width: 64px;
+}
