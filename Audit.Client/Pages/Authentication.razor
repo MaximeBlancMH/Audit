@@ -6,10 +6,10 @@
 <RemoteAuthenticatorView Action="@Action">
     @* ---------- Connexion ---------- *@
     <LoggingIn>
-        @PanneauAttente("Connexion en cours", "Redirection vers Microsoft…")
+        @PanneauAttente("Connexion en cours", "Redirection vers Microsoft…", "Redirection vers Microsoft")
     </LoggingIn>
     <CompletingLoggingIn>
-        @PanneauAttente("Connexion en cours", "Finalisation de la connexion…")
+        @PanneauAttente("Connexion en cours", "Finalisation de la connexion…", "Finalisation de la connexion (retour de Microsoft)")
     </CompletingLoggingIn>
     <LogInFailed Context="message">
         @PanneauErreur("La connexion a échoué", message)
@@ -73,8 +73,9 @@
         });
     }
 
-    // Panneau d'attente : logo, titre, texte et roue de chargement
-    private RenderFragment PanneauAttente(string titre, string texte) => __builder =>
+    // Panneau d'attente : logo, titre, texte et roue de chargement.
+    // Avec une étape : si la connexion n'aboutit pas, le diagnostic s'affiche dessous
+    private RenderFragment PanneauAttente(string titre, string texte, string? etape = null) => __builder =>
     {
         <div class="panneau-conteneur">
             <div class="panneau">
@@ -82,6 +83,10 @@
                 <h1 class="titre">@titre</h1>
                 <p class="texte">@texte</p>
                 <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                @if (etape is not null)
+                {
+                    <DiagnosticConnexion Etape="@etape" />
+                }
             </div>
         </div>
     };

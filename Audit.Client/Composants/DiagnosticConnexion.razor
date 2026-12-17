@@ -1,0 +1,150 @@
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@implements IDisposable
+
+@* Affiché sous la roue de chargement quand la connexion n'aboutit pas : étape, cause probable, détails techniques *@
+@if (infos is not null)
+{
+    <div class="diagnostic">
+        <p class="diagnostic-titre">La connexion prend plus de temps que prévu</p>
+        <p class="diagnostic-etape">Étape en cours : <strong>@Etape</strong></p>
+
+        @foreach (var probleme in Problemes())
+        {
+            <p class="diagnostic-probleme">@probleme</p>
+        }
+
+        <details class="diagnostic-details">
+            <summary>Détails techniques</summary>
+            <pre>@Details()</pre>
+        </details>
+
+        <div class="diagnostic-actions">
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy"
+                       OnClick="Copier">
+                @(copie ? "Copié" : "Copier les détails")
+            </MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Refresh"
+                       OnClick="Reessayer">
+                Réessayer
+            </MudButton>
+        </div>
+    </div>
+}
+
+@code {
+    // Nom de l'étape affiché à l'utilisateur
+    [Parameter, EditorRequired]
+    public string Etape { get; set; } = "";
+
+    // Délai avant d'afficher le diagnostic : en temps normal, la connexion aboutit avant
+    [Parameter]
+    public int DelaiSecondes { get; set; } = 10;
+
+    private InfosConnexion? infos;
+    private bool copie;
+    private readonly CancellationTokenSource annulation = new();
+
+    protected override async Task OnAfterRenderAsync(bool premierAffichage)
+    {
+        if (!premierAffichage)
+            return;
+
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(DelaiSecondes), annulation.Token);
+            // Mise à jour régulière : de nouvelles erreurs peuvent arriver
+            while (!annulation.IsCancellationRequested)
+            {
+                infos = await JS.InvokeAsync<InfosConnexion>("auditDiagnosticConnexion");
+                StateHasChanged();
+                await Task.Delay(TimeSpan.FromSeconds(3), annulation.Token);
+            }
+        }
+        catch (TaskCanceledException) { }
+        catch (JSException) { }
+    }
+
+    // Causes probables, de la plus sûre à la moins sûre
+    private IEnumerable<string> Problemes()
+    {
+        var liste = new List<string>();
+
+        if (!infos!.ContexteSecurise || !infos.ChiffrementDisponible)
+            liste.Add($"La page n'est pas en HTTPS ({infos.Adresse}). La connexion Microsoft exige une adresse en https:// avec un certificat valide.");
+
+        if (!string.IsNullOrWhiteSpace(infos.ErreurMicrosoft))
+        {
+            liste.Add("Microsoft a refusé la connexion : " + infos.ErreurMicrosoft);
+            if (infos.ErreurMicrosoft.Contains("AADSTS50011"))
+                liste.Add($"L'adresse {Navigation.BaseUri}authentication/login-callback doit être ajoutée dans Entra ID (application « Audit Client », Authentification, Application monopage).");
+        }
+
+        // Le service worker (mode hors ligne) n'a rien à voir avec la connexion : il reste seulement dans les détails
+        var erreurs = infos.Journal
+            .Where(l => l.Contains("[error]") && !l.Contains("ServiceWorker", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (erreurs.Count > 0)
+            liste.Add("Dernière erreur : " + erreurs[^1]);
+
+        if (liste.Count == 0)
+            liste.Add("Aucune erreur détectée. Vérifiez la connexion réseau, puis réessayez.");
+
+        return liste;
+    }
+
+    private string Details()
+    {
+        var lignes = new List<string>
+        {
+            "Étape : " + Etape,
+            "Date : " + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss"),
+            "Adresse : " + infos!.Adresse,
+            "HTTPS (contexte sécurisé) : " + (infos.ContexteSecurise ? "oui" : "NON"),
+            "Chiffrement du navigateur : " + (infos.ChiffrementDisponible ? "oui" : "NON"),
+            "Erreur Microsoft : " + (infos.ErreurMicrosoft ?? "aucune"),
+            "",
+            "Journal du navigateur :"
+        };
+        lignes.AddRange(infos.Journal.Count > 0 ? infos.Journal : new List<string> { "(vide)" });
+        return string.Join("\n", lignes);
+    }
+
+    private async Task Copier()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Details());
+            copie = true;
+        }
+        catch (JSException)
+        {
+            // Copie impossible (page non sécurisée) : les détails restent lisibles dans le bloc dépliable
+        }
+    }
+
+    private async Task Reessayer()
+    {
+        await JS.InvokeVoidAsync("auditReinitialiserConnexion");
+        Navigation.NavigateToLogin("authentication/login", new InteractiveRequestOptions
+        {
+            Interaction = InteractionType.SignIn,
+            ReturnUrl = Navigation.BaseUri
+        });
+    }
+
+    public void Dispose()
+    {
+        annulation.Cancel();
+        annulation.Dispose();
+    }
+
+    private class InfosConnexion
+    {
+        public string Adresse { get; set; } = "";
+        public bool ContexteSecurise { get; set; }
+        public bool ChiffrementDisponible { get; set; }
+        public string? ErreurMicrosoft { get; set; }
+        public List<string> Journal { get; set; } = new();
+    }
+}

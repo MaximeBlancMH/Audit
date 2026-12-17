@@ -22,10 +22,13 @@ namespace Audit.Server.Services
             if (oid is null)
                 return null;
 
-            string? email = user.FindFirst("preferred_username")?.Value
-                         ?? user.FindFirst("upn")?.Value
-                         ?? user.FindFirst(ClaimTypes.Upn)?.Value;
-            return await GetUtilisateurConnecte(Guid.Parse(oid), email);
+            var adresses = new[] { "email", ClaimTypes.Email, "preferred_username", "upn", ClaimTypes.Upn }
+                .Select(type => user.FindFirst(type)?.Value)
+                .Where(valeur => !string.IsNullOrWhiteSpace(valeur))
+                .Select(valeur => valeur!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            return await GetUtilisateurConnecte(Guid.Parse(oid), adresses);
         }
 
         public async Task<List<UtilisateurDTO>> getAllUtilisateurs()
@@ -50,18 +53,18 @@ namespace Audit.Server.Services
             return utilisateurs;
         }
 
-        public async Task<Utilisateur?> GetUtilisateurConnecte(Guid oid, string? email)
+        public async Task<Utilisateur?> GetUtilisateurConnecte(Guid oid, List<string> adresses)
         {
             var utilisateur = await _context.Utilisateurs
                 .FirstOrDefaultAsync(u => u.EntraObjectId == oid && u.Actif);
             if (utilisateur is not null)
                 return utilisateur;
 
-            if (string.IsNullOrWhiteSpace(email))
+            if (adresses.Count == 0)
                 return null;
 
             utilisateur = await _context.Utilisateurs
-                .FirstOrDefaultAsync(u => u.EntraObjectId == null && u.Actif && u.Email == email);
+                .FirstOrDefaultAsync(u => u.EntraObjectId == null && u.Actif && u.Email != null && adresses.Contains(u.Email));
             if (utilisateur is null)
                 return null;
 

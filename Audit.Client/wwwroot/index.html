@@ -15,6 +15,55 @@
     <link href="manifest.webmanifest" rel="manifest" />
     <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
     <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
+    <!-- Diagnostic de connexion : garde les dernières erreurs et l'éventuelle erreur renvoyée par Microsoft,
+         pour les afficher si la connexion reste bloquée (Pages/Authentication.razor) -->
+    <script>
+        (function () {
+            var journal = [];
+            function ajouter(niveau, valeurs) {
+                try {
+                    var texte = Array.prototype.map.call(valeurs, function (v) {
+                        if (v instanceof Error) return v.name + ': ' + v.message;
+                        if (v && typeof v === 'object') { try { return JSON.stringify(v); } catch (e) { return String(v); } }
+                        return String(v);
+                    }).join(' ');
+                    journal.push(new Date().toLocaleTimeString('fr-FR') + ' [' + niveau + '] ' + texte);
+                    if (journal.length > 30) journal.shift();
+                } catch (e) { }
+            }
+            ['error', 'warn'].forEach(function (niveau) {
+                var origine = console[niveau];
+                console[niveau] = function () { ajouter(niveau, arguments); origine.apply(console, arguments); };
+            });
+            window.addEventListener('error', function (e) { ajouter('error', [e.message]); });
+            window.addEventListener('unhandledrejection', function (e) { ajouter('error', [e.reason]); });
+
+            // Erreur renvoyée par Microsoft dans l'adresse de retour (jamais le code ni les jetons)
+            var parametres = new URLSearchParams(location.hash.replace(/^#/, '') + '&' + location.search.replace(/^\?/, ''));
+            var erreurMicrosoft = parametres.get('error')
+                ? parametres.get('error') + ' : ' + (parametres.get('error_description') || '')
+                : null;
+
+            window.auditDiagnosticConnexion = function () {
+                return {
+                    adresse: location.origin + location.pathname,
+                    contexteSecurise: window.isSecureContext === true,
+                    chiffrementDisponible: !!(window.crypto && window.crypto.subtle),
+                    erreurMicrosoft: erreurMicrosoft,
+                    journal: journal.slice()
+                };
+            };
+
+            // Efface l'état de connexion MSAL resté « en cours » avant de réessayer
+            window.auditReinitialiserConnexion = function () {
+                [sessionStorage, localStorage].forEach(function (stockage) {
+                    Object.keys(stockage).forEach(function (cle) {
+                        if (cle.indexOf('msal.') === 0 || cle.indexOf('interaction.status') >= 0) stockage.removeItem(cle);
+                    });
+                });
+            };
+        })();
+    </script>
 </head>
 
 <body>

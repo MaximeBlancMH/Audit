@@ -37,23 +37,13 @@ namespace Audit.Server.Controllers
         public async Task<IActionResult> SaveAudit(AuditDTO audit)
         {
 
-            string? oid = User.GetObjectId();
-            Guid idAuditeur;
-            if (oid is null)
-            {
+            if (User.GetObjectId() is null)
                 return Unauthorized();
-            }
-            else
-            {
-                string? email = User.FindFirst("preferred_username")?.Value
-                             ?? User.FindFirst("upn")?.Value
-                             ?? User.FindFirst(System.Security.Claims.ClaimTypes.Upn)?.Value;
 
-                var auditeur = await _utilisateurSrv.GetUtilisateurConnecte(Guid.Parse(oid), email);
-                if (auditeur is null)
-                    return BadRequest("Votre compte n'est pas enregistré dans l'application.");
-                idAuditeur = auditeur.Id;
-            }
+            var auditeur = await _utilisateurSrv.GetUtilisateurConnecte(User);
+            if (auditeur is null)
+                return BadRequest("Votre compte n'est pas enregistré dans l'application.");
+            Guid idAuditeur = auditeur.Id;
 
             if (audit.Id != Guid.Empty && await _auditSrv.Existe(audit.Id))
                 return Ok();

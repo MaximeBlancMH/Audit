@@ -1,0 +1,59 @@
+/* Diagnostic affiché sous la roue quand la connexion n'aboutit pas */
+.diagnostic {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid #E6EBF0;
+    text-align: left;
+}
+
+.diagnostic-titre {
+    margin: 0 0 6px;
+    font-weight: 700;
+    color: #1B2A35;
+}
+
+.diagnostic-etape {
+    margin: 0 0 12px;
+    color: #64748B;
+    font-size: 0.9rem;
+}
+
+/* Cause probable */
+.diagnostic-probleme {
+    margin: 0 0 8px;
+    padding: 8px 12px;
+    background: #FFF4E5;
+    border-radius: 8px;
+    color: #8A4B00;
+    font-size: 0.85rem;
+    word-break: break-word;
+}
+
+.diagnostic-details {
+    margin: 12px 0 16px;
+    font-size: 0.85rem;
+    color: #64748B;
+}
+
+.diagnostic-details summary {
+    cursor: pointer;
+}
+
+.diagnostic-details pre {
+    margin: 8px 0 0;
+    padding: 10px;
+    max-height: 220px;
+    overflow: auto;
+    background: #F1F5F9;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.diagnostic-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
