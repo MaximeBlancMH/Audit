@@ -2,6 +2,7 @@
 @attribute [AllowAnonymous]
 @inject NavigationManager Navigation
 @inject AuthenticationStateProvider EtatAuthentification
+@inject IJSRuntime JS
 @implements IDisposable
 
 @* Page technique : reçoit les retours de Microsoft (connexion, déconnexion) *@
@@ -81,24 +82,34 @@
 
         try
         {
-            // On laisse d'abord la fin normale se faire
-            await Task.Delay(1500, annulation.Token);
-            for (int i = 0; i < 60 && !annulation.IsCancellationRequested; i++)
+            // Vérification toutes les 200 ms pendant 1 minute : on change de page dès que c'est terminé
+            for (int i = 0; i < 300 && !annulation.IsCancellationRequested; i++)
             {
+                if (connexion)
+                {
+                    // On interroge MSAL directement : l'état de Blazor est gardé en mémoire 60 secondes
+                    // et resterait « non connecté » tout ce temps
+                    System.Text.Json.JsonElement? compte = null;
+                    try { compte = await JS.InvokeAsync<System.Text.Json.JsonElement?>("AuthenticationService.getUser"); }
+                    catch (JSException) { }   // MSAL pas encore prêt : on réessaie
+                    if (compte is { ValueKind: System.Text.Json.JsonValueKind.Object })
+                    {
+                        // Rechargement complet : l'appli repart avec l'état « connecté » à jour
+                        Navigation.NavigateTo("", forceLoad: true, replace: true);
+                        return;
+                    }
+                    await Task.Delay(200, annulation.Token);
+                    continue;
+                }
+
                 var etat = await EtatAuthentification.GetAuthenticationStateAsync();
                 bool connecte = etat.User.Identity?.IsAuthenticated == true;
-
-                if (connexion && connecte)
-                {
-                    Navigation.NavigateTo("", replace: true);
-                    return;
-                }
                 if (deconnexion && !connecte)
                 {
                     Navigation.NavigateTo("authentication/" + RemoteAuthenticationActions.LogOutSucceeded, replace: true);
                     return;
                 }
-                await Task.Delay(1000, annulation.Token);
+                await Task.Delay(200, annulation.Token);
             }
         }
         catch (TaskCanceledException) { }
