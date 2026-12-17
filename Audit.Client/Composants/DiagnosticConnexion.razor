@@ -14,11 +14,6 @@
             <p class="diagnostic-probleme">@probleme</p>
         }
 
-        <details class="diagnostic-details">
-            <summary>Détails techniques</summary>
-            <pre>@Details()</pre>
-        </details>
-
         <div class="diagnostic-actions">
             <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy"
                        OnClick="Copier">
@@ -87,9 +82,6 @@
         if (erreurs.Count > 0)
             liste.Add("Dernière erreur : " + erreurs[^1]);
 
-        if (liste.Count == 0)
-            liste.Add("Aucune erreur détectée. Vérifiez la connexion réseau, puis réessayez.");
-
         return liste;
     }
 
@@ -119,7 +111,7 @@
         }
         catch (JSException)
         {
-            // Copie impossible (page non sécurisée) : les détails restent lisibles dans le bloc dépliable
+            // Copie impossible (page non sécurisée)
         }
     }
 

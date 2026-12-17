@@ -1,6 +1,8 @@
 @page "/authentication/{action}"
 @attribute [AllowAnonymous]
 @inject NavigationManager Navigation
+@inject AuthenticationStateProvider EtatAuthentification
+@implements IDisposable
 
 @* Page technique : reçoit les retours de Microsoft (connexion, déconnexion) *@
 <RemoteAuthenticatorView Action="@Action">
@@ -61,6 +63,51 @@
         var etat = await EtatConnexion;
         if (etat.User.Identity?.IsAuthenticated == true)
             Navigation.NavigateTo("/", replace: true);
+    }
+
+    // Filet de sécurité : si la connexion ou la déconnexion est terminée mais que la page
+    // reste sur « Finalisation… », on va nous-mêmes à la page suivante
+    private readonly CancellationTokenSource annulation = new();
+
+    protected override async Task OnAfterRenderAsync(bool premierAffichage)
+    {
+        if (!premierAffichage)
+            return;
+
+        bool connexion = Action == RemoteAuthenticationActions.LogInCallback;
+        bool deconnexion = Action == RemoteAuthenticationActions.LogOutCallback;
+        if (!connexion && !deconnexion)
+            return;
+
+        try
+        {
+            // On laisse d'abord la fin normale se faire
+            await Task.Delay(1500, annulation.Token);
+            for (int i = 0; i < 60 && !annulation.IsCancellationRequested; i++)
+            {
+                var etat = await EtatAuthentification.GetAuthenticationStateAsync();
+                bool connecte = etat.User.Identity?.IsAuthenticated == true;
+
+                if (connexion && connecte)
+                {
+                    Navigation.NavigateTo("", replace: true);
+                    return;
+                }
+                if (deconnexion && !connecte)
+                {
+                    Navigation.NavigateTo("authentication/" + RemoteAuthenticationActions.LogOutSucceeded, replace: true);
+                    return;
+                }
+                await Task.Delay(1000, annulation.Token);
+            }
+        }
+        catch (TaskCanceledException) { }
+    }
+
+    public void Dispose()
+    {
+        annulation.Cancel();
+        annulation.Dispose();
     }
 
     // Après la connexion, on revient à l'accueil (et non sur cette page « déconnecté »)

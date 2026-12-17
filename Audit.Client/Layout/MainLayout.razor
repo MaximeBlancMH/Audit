@@ -39,13 +39,23 @@
                Breakpoint="Breakpoint.Md"
                ClipMode="DrawerClipMode.Always"
                Elevation="0">
-        <NavMenu EstAgent="estAgent" />
+        @if (!CompteNonDeclare)
+        {
+            <NavMenu EstAgent="estAgent" />
+        }
     </MudDrawer>
 
     <MudMainContent>
         <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-8">
-            <FileAttente />
-            @Body
+            @if (CompteNonDeclare)
+            {
+                <CompteNonDeclare />
+            }
+            else
+            {
+                <FileAttente />
+                @Body
+            }
         </MudContainer>
     </MudMainContent>
 </MudLayout>
@@ -71,6 +81,11 @@
         await VerifierAcces();
         await InvokeAsync(StateHasChanged);
     }
+
+    // Connecté chez Microsoft mais absent de l'application : message à la place des pages
+    // (sauf pages de connexion et de déconnexion, pour pouvoir se déconnecter)
+    private bool CompteNonDeclare =>
+        Utilisateur.NonDeclare && !Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("authentication/");
 
     private async Task VerifierAcces()
     {

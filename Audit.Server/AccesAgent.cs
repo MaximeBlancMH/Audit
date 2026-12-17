@@ -23,7 +23,12 @@ namespace Audit.Server
             if (!autorise)
             {
                 var moi = await _utilisateurSrv.GetUtilisateurConnecte(context.HttpContext.User);
-                if (moi?.Role == Roles.Agent)
+                if (moi is null)
+                {
+                    context.Result = new ObjectResult("Votre compte n'est pas déclaré dans l'application. Veuillez contacter votre administrateur.") { StatusCode = 403 };
+                    return;
+                }
+                if (moi.Role == Roles.Agent)
                 {
                     context.Result = new ForbidResult();
                     return;

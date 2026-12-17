@@ -1,0 +1,20 @@
+﻿@inject NavigationManager Navigation
+
+@* Connecté chez Microsoft mais absent de la liste des utilisateurs de l'application *@
+<div class="panneau-conteneur">
+    <div class="panneau">
+        <img src="Logo-MHabitat-2022.png" alt="Mâcon Habitat" class="logo" />
+        <h1 class="titre">Compte non déclaré</h1>
+        <p class="texte">
+            Votre compte Microsoft
+            <AuthorizeView><Authorized><strong>@context.User.Identity?.Name</strong></Authorized></AuthorizeView>
+            n'est pas déclaré dans l'application Audit.
+        </p>
+        <p class="texte">Demandez à un administrateur de vous ajouter avec votre adresse mail professionnelle.</p>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+                   StartIcon="@Icons.Material.Filled.Logout" FullWidth="true"
+                   OnClick="@(() => Navigation.NavigateToLogout("authentication/logout"))">
+            Se déconnecter
+        </MudButton>
+    </div>
+</div>
