@@ -79,6 +79,44 @@ namespace Audit.Server.Controllers
             return Ok();
         }
 
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateAudit(Guid id, AuditDTO audit)
+        {
+            if (id != audit.Id)
+                return BadRequest("L'ID de l'audit ne correspond pas à l'ID fourni.");
+            var existingAudit = await _auditSrv.GetAuditById(id);
+            if (existingAudit is null)
+                return NotFound();
+            var auditeur = await _utilisateurSrv.GetUtilisateurConnecte(User);
+            if (auditeur is null)
+                return BadRequest("Votre compte n'est pas enregistré dans l'application.");
+            Guid idAuditeur = auditeur.Id;
+            if (existingAudit.IdAuditeur != idAuditeur && auditeur.Role != Roles.Admin)
+                return Forbid();
+            bool updated = await _auditSrv.EditAudit(id, audit);
+            if (!updated)
+                return NotFound();
+            return Ok();
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteAudit(Guid id)
+        {
+            var existingAudit = await _auditSrv.GetAuditById(id);
+            if (existingAudit is null)
+                return NotFound();
+            var auditeur = await _utilisateurSrv.GetUtilisateurConnecte(User);
+            if (auditeur is null)
+                return BadRequest("Votre compte n'est pas enregistré dans l'application.");
+            Guid idAuditeur = auditeur.Id;
+            if (existingAudit.IdAuditeur != idAuditeur && auditeur.Role != Roles.Admin)
+                return Forbid();
+            bool deleted = await _auditSrv.DeleteAudit(id);
+            if (!deleted)
+                return NotFound();
+            return Ok();
+        }
+
         [HttpGet("campagne/{idEntree}/suivante")]
         public async Task<ActionResult<CampagneDTO>> GetNextCampagne(Guid idEntree)
         {

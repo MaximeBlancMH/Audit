@@ -206,3 +206,10 @@
     font-size: 0.85rem;
     font-weight: 500;
 }
+
+/* Boutons Supprimer, Modifier et Renvoyer, côte à côte */
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}

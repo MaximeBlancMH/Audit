@@ -4,6 +4,7 @@
 @inject HttpClient Http
 @inject IDialogService Dialogues
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 
 <PageTitle>Audit</PageTitle>
 
@@ -11,15 +12,32 @@
     <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="/">
         Retour à l'accueil
     </MudButton>
-    @* Renvoi du compte rendu : seulement pour l'auteur de l'audit et les administrateurs *@
-    @if (audit is not null && PeutRenvoyer)
+    @if (audit is not null && (PeutModifier || PeutRenvoyer))
     {
-        <MudTooltip Text="@(AgentAUnMail ? "" : "L'agent observé n'a pas d'adresse mail")">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
-                       OnClick="RenvoyerAudit" Disabled="@(!AgentAUnMail || envoiEnCours)">
-                Renvoyer l'audit
-            </MudButton>
-        </MudTooltip>
+        <div class="actions">
+            @* Modification et suppression : auteur de l'audit et administrateurs *@
+            @if (PeutModifier)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.Delete"
+                           OnClick="SupprimerAudit" Disabled="suppressionEnCours">
+                    Supprimer
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit"
+                           Href="@("/audits/" + Id + "/modifier")">
+                    Modifier
+                </MudButton>
+            }
+            @* Renvoi du compte rendu : seulement pour l'auteur de l'audit et les administrateurs *@
+            @if (PeutRenvoyer)
+            {
+                <MudTooltip Text="@(AgentAUnMail ? "" : "L'agent observé n'a pas d'adresse mail")">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
+                               OnClick="RenvoyerAudit" Disabled="@(!AgentAUnMail || envoiEnCours)">
+                        Renvoyer l'audit
+                    </MudButton>
+                </MudTooltip>
+            }
+        </div>
     }
 </div>
 
@@ -132,6 +150,10 @@ else
     // Utilisateur connecté (null si inconnu de l'application ou route indisponible)
     private UtilisateurDTO? moi;
     private bool envoiEnCours;
+    private bool suppressionEnCours;
+
+    // Même règle que le serveur : l'auteur de l'audit et les administrateurs
+    private bool PeutModifier => moi is not null && (moi.Role == Roles.Admin || moi.Id == audit!.IdAuditeur);
 
     private bool PeutRenvoyer => moi is not null && (moi.Role == Roles.Admin || moi.Id == audit!.IdAuditeur);
 
@@ -212,6 +234,41 @@ else
         finally
         {
             envoiEnCours = false;
+        }
+    }
+
+    // Supprime l'audit après confirmation, puis revient à l'accueil
+    private async Task SupprimerAudit()
+    {
+        bool? oui = await Dialogues.ShowMessageBoxAsync("Supprimer l'audit",
+            $"L'audit du {audit!.Date:dd/MM/yyyy} ({NomEntree}) va être supprimé définitivement, avec toutes ses notes.",
+            yesText: "Supprimer", cancelText: "Annuler");
+        if (oui != true)
+            return;
+
+        suppressionEnCours = true;
+        try
+        {
+            var reponse = await Http.DeleteAsync("api/audits/" + Id);
+            if (reponse.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Audit supprimé.", Severity.Success);
+                Navigation.NavigateTo("/");
+                return;
+            }
+
+            int code = (int)reponse.StatusCode;
+            Snackbar.Add(code == 403 ? "Vous ne pouvez pas supprimer cet audit."
+                       : code == 404 ? "Cet audit n'existe plus."
+                       : "La suppression a échoué (" + code + ").", Severity.Error);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Snackbar.Add("Pas de connexion : l'audit n'a pas été supprimé.", Severity.Warning);
+        }
+        finally
+        {
+            suppressionEnCours = false;
         }
     }
 

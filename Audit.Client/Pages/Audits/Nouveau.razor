@@ -1,13 +1,20 @@
 ﻿@page "/audits/nouveau"
+@page "/audits/{Id:guid}/modifier"
 @using Audit.Shared
 @inject HttpClient Http
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 @inject HorsLigne HorsLigne
 
-<PageTitle>Saisir un audit</PageTitle>
+<PageTitle>@Titre</PageTitle>
 
-<MudText Typo="Typo.h4" Class="mb-4">Saisir un audit</MudText>
+@if (EstModification)
+{
+    <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Href="@("/audits/" + Id)" Class="mb-2">
+        Retour à l'audit
+    </MudButton>
+}
+<MudText Typo="Typo.h4" Class="mb-4">@Titre</MudText>
 
 @if (erreurChargement is not null)
 {
@@ -28,15 +35,16 @@ else
                     <MudAutocomplete T="EntreesDTO" Label="Entrée" Value="entreeChoisie" ValueChanged="ChoisirEntree"
                                      SearchFunc="RechercherEntrees" ToStringFunc="NomEntree"
                                      Required="true" RequiredError="Choisissez une entrée"
-                                     ResetValueOnEmptyText="true" MaxItems="null"
+                                     ResetValueOnEmptyText="true" MaxItems="null" ReadOnly="EstModification"
                                      Variant="Variant.Outlined" AdornmentIcon="@Icons.Material.Filled.Search" />
                 </MudItem>
                 <MudItem xs="12" md="6">
                     <MudDatePicker Label="Date de l'audit" @bind-Date="dateAudit"
+                                   MinDate="dateMin" MaxDate="dateMax"
                                    Required="true" RequiredError="Choisissez une date"
                                    DateFormat="dd/MM/yyyy" Variant="Variant.Outlined" />
                 </MudItem>
-                @if (entreeChoisie is not null)
+                @if (entreeChoisie is not null && !EstModification)
                 {
                     <MudItem xs="12">
                         @* Information seulement (année en cours) : le serveur choisit la campagne selon la date de l'audit *@
@@ -130,12 +138,16 @@ else
             <MudTextField T="string" Label="Commentaires" @bind-Value="audit.Commentaires"
                           Lines="4" MaxLength="1000" Counter="1000" Variant="Variant.Outlined" Class="mb-3" />
             <MudSwitch T="bool" @bind-Value="audit.EstSigne" Label="Audit signé" Color="Color.Primary" />
-            @* Envoi du compte rendu à l'agent : possible seulement s'il a une adresse mail *@
-            <MudCheckBox T="bool" @bind-Value="audit.EnvoyerMail" Disabled="!AgentAUnMail"
-                         Label="Envoyer le compte rendu par mail à l'agent" Color="Color.Primary" />
-            @if (audit.IdObserve != Guid.Empty && !AgentAUnMail)
+            @* Envoi du compte rendu à l'agent : possible seulement s'il a une adresse mail.
+               En modification, le mail se renvoie depuis la page de l'audit *@
+            @if (!EstModification)
             {
-                <MudText Typo="Typo.caption" Color="Color.Warning">Cet agent n'a pas d'adresse mail.</MudText>
+                <MudCheckBox T="bool" @bind-Value="audit.EnvoyerMail" Disabled="!AgentAUnMail"
+                             Label="Envoyer le compte rendu par mail à l'agent" Color="Color.Primary" />
+                @if (audit.IdObserve != Guid.Empty && !AgentAUnMail)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Warning">Cet agent n'a pas d'adresse mail.</MudText>
+                }
             }
         </div>
     </MudForm>
@@ -171,6 +183,17 @@ else
     private AuditDTO audit = new AuditDTO();
     private EntreesDTO? entreeChoisie;
     private DateTime? dateAudit = DateTime.Today;
+
+    // Audit à modifier : audits/{id}/modifier (absent pour un nouvel audit)
+    [Parameter]
+    public Guid? Id { get; set; }
+
+    private bool EstModification => Id is not null;
+    private string Titre => EstModification ? "Modifier l'audit" : "Saisir un audit";
+
+    // En modification, la date reste dans l'année de la campagne
+    private DateTime? dateMin;
+    private DateTime? dateMax;
 
     // Entrée choisie depuis la page d'accueil : audits/nouveau?entree=...
     [SupplyParameterFromQuery(Name = "entree")]
@@ -223,6 +246,12 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        if (EstModification)
+        {
+            await ChargerAuditAModifier();
+            return;
+        }
+
         // Listes lues sur le serveur, ou sans réseau la dernière copie gardée sur le téléphone
         var toutesEntrees = await HorsLigne.Charger<List<EntreesDTO>>("api/entrees/all");
         var tousUtilisateurs = await HorsLigne.Charger<List<UtilisateurDTO>>("api/utilisateurs/all");
@@ -254,6 +283,64 @@ else
             p.SousParties = p.SousParties.Where(sp => sp.Actif).OrderBy(sp => sp.Ordre).ToList();
 
         ReinitialiserNotes();
+    }
+
+    // ---------- Modification : on charge l'audit et on remplit le formulaire ----------
+    private async Task ChargerAuditAModifier()
+    {
+        AuditDTO? existant;
+        List<EntreesDTO>? toutesEntrees;
+        List<UtilisateurDTO>? tousUtilisateurs;
+        List<PartieDTO>? toutesParties;
+        try
+        {
+            var reponse = await Http.GetAsync("api/audits/" + Id);
+            if (!reponse.IsSuccessStatusCode)
+            {
+                erreurChargement = "Impossible de charger l'audit (" + (int)reponse.StatusCode + ").";
+                return;
+            }
+            existant = await reponse.Content.ReadFromJsonAsync<AuditDTO>();
+            toutesEntrees = await Http.GetFromJsonAsync<List<EntreesDTO>>("api/entrees/all");
+            tousUtilisateurs = await Http.GetFromJsonAsync<List<UtilisateurDTO>>("api/utilisateurs/all");
+            toutesParties = await Http.GetFromJsonAsync<List<PartieDTO>>("api/parties/all");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            erreurChargement = "Pas de connexion : un audit ne peut être modifié qu'avec du réseau.";
+            return;
+        }
+        if (existant is null || toutesEntrees is null || tousUtilisateurs is null || toutesParties is null)
+        {
+            erreurChargement = "Impossible de charger l'audit.";
+            return;
+        }
+
+        audit = existant;
+        audit.EnvoyerMail = false;
+        dateAudit = audit.Date.ToDateTime(TimeOnly.MinValue);
+        dateMin = new DateTime(audit.Date.Year, 1, 1);
+        dateMax = new DateTime(audit.Date.Year, 12, 31);
+
+        // On garde l'entrée et l'agent de l'audit, même s'ils ont été désactivés depuis
+        entrees = toutesEntrees.Where(e => e.Actif || e.Id == audit.IdEntree).ToList();
+        entreeChoisie = entrees.FirstOrDefault(e => e.Id == audit.IdEntree);
+        utilisateurs = tousUtilisateurs.Where(u => u.Actif || u.Id == audit.IdObserve)
+            .OrderBy(u => u.Nom).ThenBy(u => u.Prenom).ToList();
+
+        // Parties et sous-parties actives, plus celles déjà notées dans cet audit
+        var notees = audit.Notes.Where(n => n.Note != null).Select(n => n.IdSousPartie).ToHashSet();
+        foreach (var p in toutesParties)
+            p.SousParties = p.SousParties.Where(sp => sp.Actif || notees.Contains(sp.Id)).OrderBy(sp => sp.Ordre).ToList();
+        parties = toutesParties
+            .Where(p => p.SousParties.Count > 0 && (p.Actif || p.SousParties.Any(sp => notees.Contains(sp.Id))))
+            .OrderBy(p => p.Ordre)
+            .ToList();
+
+        ReinitialiserNotes();
+        foreach (var n in audit.Notes)
+            if (notes.ContainsKey(n.IdSousPartie))
+                notes[n.IdSousPartie] = n.Note;
     }
 
     private void ReinitialiserNotes()
@@ -363,6 +450,12 @@ else
 
         audit.Notes = notes.Select(n => new NoteSousPartieDTO { IdSousPartie = n.Key, Note = n.Value }).ToList();
 
+        if (EstModification)
+        {
+            await EnregistrerModification();
+            return;
+        }
+
         // L'audit est d'abord gardé dans la file du téléphone, puis envoyé :
         // s'il n'y a pas de réseau, il partira tout seul dès que la connexion revient
         audit.Id = Guid.NewGuid(); // identifiant local dans la file (le serveur crée le sien)
@@ -390,6 +483,37 @@ else
                 await HorsLigne.Retirer(audit.Id);
                 erreur = message;
                 break;
+        }
+    }
+
+    // Modification : envoi direct au serveur (pas de file hors ligne)
+    private async Task EnregistrerModification()
+    {
+        enregistrementEnCours = true;
+        try
+        {
+            var reponse = await Http.PutAsJsonAsync("api/audits/" + Id, audit);
+            if (reponse.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Audit modifié.", Severity.Success);
+                Navigation.NavigateTo("/audits/" + Id);
+                return;
+            }
+
+            string message = await reponse.Content.ReadAsStringAsync();
+            int code = (int)reponse.StatusCode;
+            erreur = code == 403 ? "Vous ne pouvez pas modifier cet audit."
+                   : code == 404 ? "Cet audit n'existe plus."
+                   : message != "" && code < 500 ? message
+                   : "La modification a échoué (" + code + ").";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            erreur = "Pas de connexion : la modification n'a pas été enregistrée. Réessayez avec du réseau.";
+        }
+        finally
+        {
+            enregistrementEnCours = false;
         }
     }
 }

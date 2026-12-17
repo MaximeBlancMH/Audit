@@ -47,6 +47,42 @@ namespace Audit.Server.Services
                 .FirstOrDefaultAsync();
         }
 
+        public async Task<bool> EditAudit(Guid id, AuditDTO audit)
+        {
+            var existingAudit = await _context.AuditEntrees.FindAsync(id);
+            if (existingAudit == null)
+            {
+                return false; // Audit not found
+            }
+            // Update the properties of the existing audit
+            existingAudit.DateAudit = audit.Date;
+            existingAudit.EstSigne = audit.EstSigne;
+            existingAudit.Commentaires = audit.Commentaires;
+            existingAudit.Infos = audit.Infos;
+            existingAudit.Vitres = audit.Vitres;
+            existingAudit.Prestation = audit.Prestation;
+            existingAudit.IdCampagne = audit.IdCampagne;
+            existingAudit.IdCdq = audit.IdObserve;
+            existingAudit.IdEntree = audit.IdEntree;
+            // Update the notes
+            var existingNotes = _context.AuditSousParties.Where(n => n.IdAudit == id).ToList();
+            _context.AuditSousParties.RemoveRange(existingNotes);
+            List<AuditSousPartie> newNotes = new List<AuditSousPartie>();
+            foreach (var note in audit.Notes)
+            {
+                AuditSousPartie tmp = new AuditSousPartie
+                {
+                    IdAudit = id,
+                    IdSousPartie = note.IdSousPartie,
+                    Note = note.Note
+                };
+                newNotes.Add(tmp);
+            }
+            _context.AuditSousParties.AddRange(newNotes);
+            await _context.SaveChangesAsync();
+            return true; // Audit updated successfully
+        }
+
         public async Task<Guid> SaveAudit(AuditDTO audit, Guid idAuditeur)
         {
 
@@ -66,7 +102,7 @@ namespace Audit.Server.Services
             };
 
             List<AuditSousPartie> notes = new List<AuditSousPartie>();
-            foreach(var note in audit.Notes)
+            foreach (var note in audit.Notes)
             {
                 AuditSousPartie tmp = new AuditSousPartie
                 {
@@ -85,6 +121,49 @@ namespace Audit.Server.Services
             return id;
         }
 
+        public async Task<bool> DeleteAudit(Guid id)
+        {
+            var audit = await _context.AuditEntrees
+                .Include(a => a.IdCampagneNavigation)
+                .FirstOrDefaultAsync(a => a.Id == id);
+            if (audit == null)
+            {
+                return false; // Audit not found
+            }
+
+            int annee = audit.IdCampagneNavigation.Annee;
+            var campagnes = await _context.Campagnes
+                .Where(c => c.Annee == annee)
+                .OrderBy(c => c.Numero)
+                .ToListAsync();
+
+            var numeroDe = campagnes.ToDictionary(c => c.Id, c => c.Numero);
+            var campagneDe = campagnes.ToDictionary(c => c.Numero, c => c.Id);
+
+            int numeroSupprime = numeroDe[audit.IdCampagne];
+
+            var idsApres = campagnes.Where(c => c.Numero > numeroSupprime).Select(c => c.Id).ToList();
+            var suivants = (await _context.AuditEntrees
+                    .Where(a => a.IdEntree == audit.IdEntree && idsApres.Contains(a.IdCampagne))
+                    .ToListAsync())
+                .OrderBy(a => numeroDe[a.IdCampagne])
+                .ToList();
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+
+            _context.AuditEntrees.Remove(audit);
+            await _context.SaveChangesAsync();
+
+            foreach (var a in suivants)
+            {
+                a.IdCampagne = campagneDe[numeroDe[a.IdCampagne] - 1];
+                await _context.SaveChangesAsync();
+            }
+
+            await transaction.CommitAsync();
+            return true;
+        }
+
         public async Task<CampagneDTO?> GetNextCampagne(Guid idEntree, int? anneeAudit = null)
         {
             int annee = anneeAudit ?? DateTime.Now.Year;
@@ -99,7 +178,7 @@ namespace Audit.Server.Services
                 .Where(c => c.Annee == annee && !campagnesFaites.Contains(c.Id))
                 .OrderBy(c => c.Numero)
                 .FirstOrDefaultAsync();
-            
+
             return nextCampagne is null ? null : new CampagneDTO
             {
                 Id = nextCampagne.Id,
