@@ -45,6 +45,12 @@
     transform: translateY(-1px);
 }
 
+/* Audit fait sur un autre agent que celui de l'entrée : contour en pointillés */
+.note-autre-agent {
+    outline: 2px dashed currentColor;
+    outline-offset: 2px;
+}
+
 /* La moyenne ressort un peu plus */
 .note-moyenne {
     min-width: 56px;

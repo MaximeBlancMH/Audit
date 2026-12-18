@@ -81,6 +81,9 @@ namespace Audit.Server.Controllers
                 var audits = auditsParEntree[e.Id].ToList();
                 foreach (var audit in audits)
                 {
+                    eDto.AgentsAudits[audit.IdAudit] = audit.Agent;
+                    if (audit.IdObserve != e.IdCdq)
+                        eDto.AuditsAutreAgent.Add(audit.IdAudit);
                     switch (audit.Numero)
                     {
                         case 1:
@@ -101,7 +104,8 @@ namespace Audit.Server.Controllers
                             break;
                     }
                 }
-                eDto.Moyenne = audits.Count > 0 ? audits.Average(a => a.Moyenne) : 0;
+                var auditsAgent = audits.Where(a => a.IdObserve == e.IdCdq).ToList();
+                eDto.Moyenne = auditsAgent.Count > 0 ? auditsAgent.Average(a => a.Moyenne) : null;
 
                 dtos.Add(eDto);
             }

@@ -36,7 +36,7 @@ namespace Audit.Server.Services
                 .ToListAsync();
         }
 
-        public async Task<List<(Guid IdEntree, int Numero, Guid IdAudit, double Moyenne)>> GetMoyennesAudits(int annee)
+        public async Task<List<(Guid IdEntree, int Numero, Guid IdAudit, Guid IdObserve, string Agent, double Moyenne)>> GetMoyennesAudits(int annee)
         {
             var audits = await _context.AuditEntrees
                 .Where(a => a.IdCampagneNavigation.Annee == annee)
@@ -45,13 +45,16 @@ namespace Audit.Server.Services
                     a.IdEntree,
                     a.IdCampagneNavigation.Numero,
                     a.Id,
+                    a.IdCdq,
+                    a.IdCdqNavigation.Prenom,
+                    a.IdCdqNavigation.Nom,
                     Moyenne = a.AuditSousParties.Where(n => n.Note != null).Average(n => (double?)n.Note)
                 })
                 .ToListAsync();
 
             return audits
                 .Where(a => a.Moyenne != null)
-                .Select(a => (a.IdEntree, a.Numero, a.Id, a.Moyenne!.Value))
+                .Select(a => (a.IdEntree, a.Numero, a.Id, a.IdCdq, (a.Prenom + " " + a.Nom).Trim(), a.Moyenne!.Value))
                 .ToList();
         }
 

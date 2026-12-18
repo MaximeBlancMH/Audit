@@ -28,7 +28,8 @@ namespace Audit.Shared
 
         public double Quatrieme_Audit { get; set; }
 
-        public double Moyenne { get; set; }
+        // Moyenne des audits de l'année faits sur l'agent attribué à l'entrée (null : aucun)
+        public double? Moyenne { get; set; }
 
         // Id de chaque audit de l'année (null s'il n'a pas encore été fait) : pour ouvrir l'audit depuis l'accueil
         public Guid? IdPremierAudit { get; set; }
@@ -38,6 +39,12 @@ namespace Audit.Shared
         public Guid? IdTroisiemeAudit { get; set; }
 
         public Guid? IdQuatriemeAudit { get; set; }
+
+        // Audits de l'année dont l'agent observé n'est pas l'agent attribué à l'entrée
+        public List<Guid> AuditsAutreAgent { get; set; } = new List<Guid>();
+
+        // Nom de l'agent observé de chaque audit de l'année (clé : id de l'audit)
+        public Dictionary<Guid, string> AgentsAudits { get; set; } = new Dictionary<Guid, string>();
 
         public string? Agent { get; set; }
 

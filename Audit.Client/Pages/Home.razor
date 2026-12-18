@@ -95,19 +95,19 @@ else
                 <MudTd DataLabel="Quartier"><span class="quartier">@context.Quartier</span></MudTd>
                 <MudTd DataLabel="Rue">@context.Rue</MudTd>
                 <MudTd DataLabel="Numéro"><strong>@context.Numero</strong></MudTd>
-                <MudTd DataLabel="1er audit" Style="text-align: center">@BadgeNote(context.Premier_Audit, context.IdPremierAudit)</MudTd>
-                <MudTd DataLabel="2e audit" Style="text-align: center">@BadgeNote(context.Deuxieme_Audit, context.IdDeuxiemeAudit)</MudTd>
-                <MudTd DataLabel="3e audit" Style="text-align: center">@BadgeNote(context.Troisieme_Audit, context.IdTroisiemeAudit)</MudTd>
-                <MudTd DataLabel="4e audit" Style="text-align: center">@BadgeNote(context.Quatrieme_Audit, context.IdQuatriemeAudit)</MudTd>
+                <MudTd DataLabel="1er audit" Style="text-align: center">@BadgeNote(context, context.Premier_Audit, context.IdPremierAudit)</MudTd>
+                <MudTd DataLabel="2e audit" Style="text-align: center">@BadgeNote(context, context.Deuxieme_Audit, context.IdDeuxiemeAudit)</MudTd>
+                <MudTd DataLabel="3e audit" Style="text-align: center">@BadgeNote(context, context.Troisieme_Audit, context.IdTroisiemeAudit)</MudTd>
+                <MudTd DataLabel="4e audit" Style="text-align: center">@BadgeNote(context, context.Quatrieme_Audit, context.IdQuatriemeAudit)</MudTd>
                 <MudTd DataLabel="Moyenne" Style="text-align: center">
-                    @* Aucun audit cette année : « – » comme dans les colonnes d'audit, pas 0 % *@
-                    @if (AucunAudit(context))
+                    @* Aucun audit de l'agent attribué cette année : « – » comme dans les colonnes d'audit, pas 0 % *@
+                    @if (context.Moyenne is null)
                     {
                         <span class="note note-vide note-moyenne">–</span>
                     }
                     else
                     {
-                        <span class="note note-@Niveau(context.Moyenne) note-moyenne">@Pourcentage(context.Moyenne)</span>
+                        <span class="note note-@Niveau(context.Moyenne.Value) note-moyenne">@Pourcentage(context.Moyenne.Value)</span>
                     }
                 </MudTd>
                 @if (!estAgent)
@@ -141,9 +141,6 @@ else
     private bool estAgent;
     private Guid? idMoi;
     private bool PeutSaisir => AnneeEnCours && !estAgent;
-
-    private static bool AucunAudit(EntreesDTO e) =>
-        e.IdPremierAudit is null && e.IdDeuxiemeAudit is null && e.IdTroisiemeAudit is null && e.IdQuatriemeAudit is null;
 
     // Lien vers la saisie, avec l'entrée et l'agent déjà renseignés
     // (la page de saisie trouve elle-même la prochaine campagne de l'entrée)
@@ -289,7 +286,7 @@ else
     }
 
     // Pastille d'un audit : cliquable (ouvre l'audit en lecture seule) si l'audit existe
-    private RenderFragment BadgeNote(double valeur, Guid? idAudit) => __builder =>
+    private RenderFragment BadgeNote(EntreesDTO e, double valeur, Guid? idAudit) => __builder =>
     {
         if (idAudit is null)
         {
@@ -298,11 +295,27 @@ else
         else if (estAgent)
         {
             @* Agent : le score seulement, sans ouvrir le détail de l'audit *@
-            <span class="note note-@Niveau(valeur)">@Pourcentage(valeur)</span>
+            <span class="note note-@Niveau(valeur) @ClasseAutreAgent(e, idAudit)" title="@TitreNote(e, idAudit)">@Pourcentage(valeur)</span>
         }
         else
         {
-            <a class="note note-@Niveau(valeur) note-lien" href="@("audits/" + idAudit)" title="Voir l'audit">@Pourcentage(valeur)</a>
+            <a class="note note-@Niveau(valeur) note-lien @ClasseAutreAgent(e, idAudit)" href="@("audits/" + idAudit)"
+               title="@TitreNote(e, idAudit)">@Pourcentage(valeur)</a>
         }
     };
+
+    // Audit fait sur un autre agent que celui de l'entrée : la note est entourée
+    private static bool EstAutreAgent(EntreesDTO e, Guid? idAudit) =>
+        idAudit is not null && e.AuditsAutreAgent.Contains(idAudit.Value);
+
+    private static string ClasseAutreAgent(EntreesDTO e, Guid? idAudit) =>
+        EstAutreAgent(e, idAudit) ? "note-autre-agent" : "";
+
+    // Bulle au survol : l'agent observé de l'audit
+    private static string TitreNote(EntreesDTO e, Guid? idAudit)
+    {
+        string agent = idAudit is not null && e.AgentsAudits.TryGetValue(idAudit.Value, out var nom) ? nom : "inconnu";
+        string titre = "Agent observé : " + agent;
+        return EstAutreAgent(e, idAudit) ? titre + " (différent de l'agent de l'entrée)" : titre;
+    }
 }
